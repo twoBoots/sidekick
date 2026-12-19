@@ -10,6 +10,8 @@
     "node_modules/",
     "dist/",
     "coverage/",
+    "docs/.vitepress/dist/",
+    "docs/.vitepress/cache/",
     ".cooper/",
     ".agents/",
     ".claude/",

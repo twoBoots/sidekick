@@ -3,7 +3,8 @@
   "private": true,
   "workspaces": [
     "packages/*",
-    "apps/*"
+    "apps/*",
+    "docs"
   ],
   "type": "module",
   "scripts": {
@@ -12,7 +13,10 @@
     "test": "vitest run --coverage",
     "lint": "oxlint",
     "format": "oxfmt --write .",
-    "format:check": "oxfmt --check ."
+    "format:check": "oxfmt --check .",
+    "docs:dev": "npm --workspace=docs run dev",
+    "docs:build": "npm --workspace=docs run build",
+    "docs:preview": "npm --workspace=docs run preview"
   },
   "devDependencies": {
     "@testing-library/vue": "^8.1.0",
