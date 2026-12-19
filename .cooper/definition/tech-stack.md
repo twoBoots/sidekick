@@ -15,6 +15,7 @@
 | `packages/vue` | `@twoboots/sidekick-vue` | Vue 3.5+ headless composables, reactive tool registry, WebMCP mirror adapter, `SidekickSurface.vue`, cache-invalidation hook. |
 | `packages/voice` | `@twoboots/sidekick-voice` | Optional browser WebSocket + Web Audio composable (`useSidekickVoice`) for Deepgram Flux STT + TTS. |
 | `apps/playground` | `@twoboots/sidekick-playground` | Minimal Vue 3 + Vite interactive demo app with mock SSE agent, sample component catalog, and optional voice mode. |
+| `docs` | `@twoboots/sidekick-docs` | VitePress + Mermaid documentation site with CI-verified snippets and embedded playground build for GitHub Pages. |
 
 ## Key Libraries
 
