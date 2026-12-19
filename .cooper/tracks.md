@@ -4,10 +4,10 @@ All active, planned, and completed Cooper RFCs and implementation tracks are reg
 
 ---
 
-- [ ] **RFC: `@twoboots/sidekick` Architecture & Monorepo Design** (`rfc-sidekick-architecture`)
+- [x] **RFC: `@twoboots/sidekick` Architecture & Monorepo Design** (`rfc-sidekick-architecture`)
   - RFC Doc: [.cooper/active/rfc-sidekick-architecture/rfc.md](./active/rfc-sidekick-architecture/rfc.md)
   - Track Breakdown: [.cooper/active/rfc-sidekick-architecture/tracks-breakdown.md](./active/rfc-sidekick-architecture/tracks-breakdown.md)
-  - Status: Approved
+  - Status: Completed
   - Decomposed Tracks:
     - [x] Track 1: `monorepo-foundation` — Shared TypeScript, Vitest + `@testing-library/vue` + `happy-dom`, Oxlint, Oxfmt, workspace manifests, and CI quality gates.
       - Worktree: Teardown complete
@@ -21,6 +21,6 @@ All active, planned, and completed Cooper RFCs and implementation tracks are reg
     - [x] Track 4: `sidekick-voice` — `@twoboots/sidekick-voice` Deepgram Flux STT/TTS composable (`useSidekickVoice`) with ephemeral JWTs, PTT, hands-free live mode, `EagerEOT`, and native barge-in.
       - Worktree: Teardown complete
       - Link: [.cooper/active/sidekick-voice/index.md](./active/sidekick-voice/index.md)
-    - [ ] Track 5: `sidekick-playground` — `apps/playground` Vue 3 + Vite interactive demo with mock SSE agent, A2UI catalog, live tool controls, approval cards, and optional voice mode.
-      - Worktree: `.worktrees/sidekick-playground`
+    - [x] Track 5: `sidekick-playground` — `apps/playground` Vue 3 + Vite interactive demo with mock SSE agent, A2UI catalog, live tool controls, approval cards, and optional voice mode.
+      - Worktree: Teardown complete
       - Link: [.cooper/active/sidekick-playground/index.md](./active/sidekick-playground/index.md)
