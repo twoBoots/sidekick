@@ -19,4 +19,6 @@ All active, planned, and completed Cooper RFCs and implementation tracks are reg
       - Worktree: Teardown complete
       - Link: [.cooper/active/sidekick-vue/index.md](./active/sidekick-vue/index.md)
     - [ ] Track 4: `sidekick-voice` — `@twoboots/sidekick-voice` Deepgram Flux STT/TTS composable (`useSidekickVoice`) with ephemeral JWTs, PTT, hands-free live mode, `EagerEOT`, and native barge-in.
+      - Worktree: `.worktrees/sidekick-voice`
+      - Link: [.cooper/active/sidekick-voice/index.md](./active/sidekick-voice/index.md)
     - [ ] Track 5: `sidekick-playground` — `apps/playground` Vue 3 + Vite interactive demo with mock SSE agent, A2UI catalog, live tool controls, approval cards, and optional voice mode.
