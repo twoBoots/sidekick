@@ -12,12 +12,12 @@ A headless-first Vue 3.5+ scaffold and framework for embedding an AI sidekick in
 
 ## Monorepo Layout
 
-| Workspace | Package | Purpose |
-| :--- | :--- | :--- |
-| `packages/core` | `@twoboots/sidekick-core` | Shared Zod 4 tool contracts (`defineSidekickTools`), SSE event protocol, A2UI schemas, approval tiers, and interaction mode types. |
-| `packages/vue` | `@twoboots/sidekick-vue` | Vue 3.5+ headless composables (`useSidekickTool`, `useSidekickToolRegistry`, `useSidekickContext`, `useSidekickClient`, `useSidekickHotkey`), `SidekickSurface.vue`, and cache-invalidation hooks. |
-| `packages/voice` | `@twoboots/sidekick-voice` | Optional Deepgram Flux STT + TTS browser composable (`useSidekickVoice`) for PTT and hands-free live conversations. |
-| `apps/playground` | `@twoboots/sidekick-playground` | Minimal Vue 3 + Vite interactive demo showcasing `useSidekickTool`, A2UI catalog rendering, a mock SSE agent, and optional voice mode. |
+| Workspace         | Package                         | Purpose                                                                                                                                                                                            |
+| :---------------- | :------------------------------ | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `packages/core`   | `@twoboots/sidekick-core`       | Shared Zod 4 tool contracts (`defineSidekickTools`), SSE event protocol, A2UI schemas, approval tiers, and interaction mode types.                                                                 |
+| `packages/vue`    | `@twoboots/sidekick-vue`        | Vue 3.5+ headless composables (`useSidekickTool`, `useSidekickToolRegistry`, `useSidekickContext`, `useSidekickClient`, `useSidekickHotkey`), `SidekickSurface.vue`, and cache-invalidation hooks. |
+| `packages/voice`  | `@twoboots/sidekick-voice`      | Optional Deepgram Flux STT + TTS browser composable (`useSidekickVoice`) for PTT and hands-free live conversations.                                                                                |
+| `apps/playground` | `@twoboots/sidekick-playground` | Minimal Vue 3 + Vite interactive demo showcasing `useSidekickTool`, A2UI catalog rendering, a mock SSE agent, and optional voice mode.                                                             |
 
 ## Development Workflow
 
