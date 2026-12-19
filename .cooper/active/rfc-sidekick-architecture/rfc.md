@@ -2,7 +2,7 @@
 
 - **RFC ID**: `rfc-sidekick-architecture`
 - **Author**: Cooper System Architect
-- **Status**: In Review (Draft)
+- **Status**: Approved
 - **Created**: 2026-12-19
 
 ---
