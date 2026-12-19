@@ -25,7 +25,7 @@ All active, planned, and completed Cooper RFCs and implementation tracks are reg
       - Worktree: Teardown complete
       - Link: [.cooper/active/sidekick-playground/index.md](./active/sidekick-playground/index.md)
 
-- [ ] **Track: GitHub Pages VitePress Documentation Site** (`vitepress-docs`)
-  - Worktree: `.worktrees/vitepress-docs`
+- [x] **Track: GitHub Pages VitePress Documentation Site** (`vitepress-docs`)
+  - Worktree: Teardown complete
   - Link: [.cooper/active/vitepress-docs/index.md](./active/vitepress-docs/index.md)
   - Scope: VitePress docs workspace (`@twoboots/sidekick-docs`) with Mermaid diagrams, guides, API reference, CI-verified executable snippets (`docs/snippets/*.spec.ts`), embedded `apps/playground` at `/sidekick/playground/`, and GitHub Pages deploy workflow.
