@@ -15,8 +15,8 @@ All active, planned, and completed Cooper RFCs and implementation tracks are reg
     - [x] Track 2: `sidekick-core` — `@twoboots/sidekick-core` Zod 4 shared tool contracts (`defineSidekickTools`), unified SSE protocol, A2UI schemas, approval tiers, and interaction modes.
       - Worktree: Teardown complete
       - Link: [.cooper/active/sidekick-core/index.md](./active/sidekick-core/index.md)
-    - [ ] Track 3: `sidekick-vue` — `@twoboots/sidekick-vue` reactive tool registry, `useSidekickTool` + `useWebMCP` mirroring, `useSidekickContext`, `useSidekickClient`, `useSidekickHotkey`, and `SidekickSurface.vue`.
-      - Worktree: `.worktrees/sidekick-vue`
+    - [x] Track 3: `sidekick-vue` — `@twoboots/sidekick-vue` reactive tool registry, `useSidekickTool` + `useWebMCP` mirroring, `useSidekickContext`, `useSidekickClient`, `useSidekickHotkey`, and `SidekickSurface.vue`.
+      - Worktree: Teardown complete
       - Link: [.cooper/active/sidekick-vue/index.md](./active/sidekick-vue/index.md)
     - [ ] Track 4: `sidekick-voice` — `@twoboots/sidekick-voice` Deepgram Flux STT/TTS composable (`useSidekickVoice`) with ephemeral JWTs, PTT, hands-free live mode, `EagerEOT`, and native barge-in.
     - [ ] Track 5: `sidekick-playground` — `apps/playground` Vue 3 + Vite interactive demo with mock SSE agent, A2UI catalog, live tool controls, approval cards, and optional voice mode.
