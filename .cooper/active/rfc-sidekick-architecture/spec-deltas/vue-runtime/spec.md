@@ -12,7 +12,7 @@
 + AND does not remove the newly mounted instance's tool registration.
 
 ### + Requirement: Progressive WebMCP Mirroring
-+ The system SHALL mirror active `useSidekickTool` registrations to VueUse's `useWebMCP` (`document.modelContext`) using `z.toJSONSchema()` when supported and degrade to a no-op in unsupported browsers or SSR.
++ The system SHALL mirror active `useSidekickTool` registrations to VueUse's `useWebMCP` (`document.modelContext`) via an optional `@vueuse/core` peer-dependency adapter using `z.toJSONSchema()` when installed and supported, and degrade to a safe no-op when absent or during SSR.
 
 #### Scenario: Mirroring tool lifecycle to document.modelContext
 + GIVEN a tool registered via `useSidekickTool` with WebMCP mirroring enabled
@@ -21,7 +21,7 @@
 + AND unregistered automatically on scope disposal.
 
 ### + Requirement: Strict Catalog-Only A2UI Rendering
-+ The system SHALL render A2UI surfaces in `SidekickSurface.vue` strictly through a host-supplied `catalog` map verified with `Object.hasOwn`, with reactive `{ $bind }` resolution, cycle protection, and zero raw HTML or script execution.
++ The system SHALL render A2UI v1.0 surfaces in `SidekickSurface.vue` strictly through a host-supplied `catalog` map verified with `Object.hasOwn`, with reactive `{ "@path" }` resolution, cycle protection, and zero raw HTML or script execution.
 
 #### Scenario: Rejecting unknown or cyclic A2UI nodes
 + GIVEN an A2UI surface state and host-supplied `catalog` passed to `SidekickSurface.vue`
@@ -30,7 +30,7 @@
 + AND cyclic child references are broken without infinite recursion.
 
 ### + Requirement: Unified Streaming Client & Deterministic Actions
-+ The system SHALL provide `useSidekickClient` to execute both `command` and `conversation` turns over one SSE protocol, advertising only `activeTools: string[]` and `useSidekickContext` snapshots, dispatching `client_tool` and `invalidate` events, and executing `action_required` approvals via `POST /action`.
++ The system SHALL provide `useSidekickClient` to execute both `command` and `conversation` turns over one SSE protocol, advertising only `activeTools: string[]` and `useSidekickContext` snapshots, dispatching `client_tool` calls (returning `expectResult` payloads via configurable `POST /tool-result` or a custom `onToolResult` hook) and `invalidate` events, and executing `action_required` approvals via `POST /action`.
 
 #### Scenario: Confirming a pending action deterministically
 + GIVEN a pending `action_required` card in `useSidekickClient`

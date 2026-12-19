@@ -51,9 +51,13 @@ flowchart TD
 
 #### Dependency Rules
 - **`@twoboots/sidekick-core`** has **zero Vue, DOM, or Node-only dependencies** (depends only on `zod@^4`). It runs identically in browsers, Node.js, Deno, Bun, and edge runtimes so host backends can import the exact same tool definitions.
-- **`@twoboots/sidekick-vue`** depends on `@twoboots/sidekick-core` with `vue@^3.5.0` and `@vueuse/core` as peer/runtime dependencies.
+- **`@twoboots/sidekick-vue`** depends on `@twoboots/sidekick-core` with `vue@^3.5.0` as a peer dependency and `@vueuse/core` as an optional peer dependency (used for progressive `useWebMCP` mirroring when installed).
 - **`@twoboots/sidekick-voice`** depends on `@twoboots/sidekick-core` with `vue@^3.5.0` as a peer dependency. It is completely optional — apps that do not need voice pay zero bundle cost.
 - **`apps/playground`** is private (`"private": true`) and exercises all three workspace packages against a realistic mock SSE backend.
+
+#### Build Strategy
+- **`@twoboots/sidekick-core` & `@twoboots/sidekick-voice`**: Built with pure `tsc` (matching `carve`, zero bundler overhead, clean ESM + `.d.ts` output).
+- **`@twoboots/sidekick-vue`**: Built with Vite library mode + `vue-tsc` / `vite-plugin-dts` to compile `SidekickSurface.vue` SFCs alongside composable ESM exports and declarations.
 
 ---
 
@@ -132,26 +136,28 @@ The backend streams Server-Sent Events (`text/event-stream`) where each `data:` 
 | :--- | :--- | :--- |
 | `turn_start` | Signals beginning of a turn | `turnId`, `sessionId?`, `mode` |
 | `spoken` | Streaming assistant text / speech chunk | `turnId`, `delta`, `final: boolean` |
-| `a2ui` | Declarative UI surface mutation | `turnId`, `surfaceId`, `operation` (`updateComponents` \| `updateDataModel` \| `deleteSurface`), `components?`, `dataModel?` |
+| `a2ui` | Declarative A2UI v1.0 UI surface mutation | `turnId`, `message` (`version: "1.0"`, `updateComponents` \| `updateDataModel` \| `deleteSurface`) |
 | `client_tool` | Invoke a registered browser UI tool | `turnId`, `callId`, `toolName`, `args: Record<string, unknown>`, `expectResult?: boolean` |
 | `invalidate` | Instruct host app to refresh cached data | `turnId`, `keys: string[]` |
 | `action_required` | Request deterministic user approval (`confirm` / `explicit`) | `turnId`, `actionId`, `tier` (`confirm` \| `explicit`), `title`, `summary`, `details?`, `confirmationPhrase?`, `expiresAt` |
 | `turn_end` | Signals normal turn completion | `turnId`, `finishReason` (`stop` \| `action_pending` \| `cancelled`) |
 | `error` | Structured protocol or execution error | `turnId?`, `code`, `message`, `retryable: boolean` |
 
-#### 2.2.4 A2UI Message & Catalog Schemas
+#### 2.2.4 A2UI v1.0 Message & Catalog Schemas
 
-A2UI separates **component structure** from **reactive data** so agents can stream layout once (`updateComponents`) and patch live values incrementally (`updateDataModel`):
+Sidekick aligns strictly with the **A2UI v1.0 specification**, separating **component structure** (`updateComponents`) from **reactive state** (`updateDataModel`) so agents can stream layout once and patch live values incrementally:
 
+- **Envelope & Operations (`version: "1.0"`)**:
+  - `updateComponents`: `{ surfaceId, components: A2UIComponentNode[] }`
+  - `updateDataModel`: `{ surfaceId, path?: string, value: unknown }` — RFC 6901 JSON Pointer upsert semantics (intermediate objects created automatically; omitting `path` or passing `"/"` replaces the root model; `value: null` deletes the key at `path`).
+  - `deleteSurface`: `{ surfaceId }`
 - **Component Node (`A2UIComponentNodeSchema`)**:
   - `id: string` — unique node identifier within the surface
   - `component: string` — key into the host-supplied component catalog (e.g., `'StatCard'`, `'TaskList'`, `'ChartPanel'`)
-  - `props: Record<string, unknown>` — serializable props; values matching `{ $bind: '/json/pointer' }` resolve reactively against the surface's `dataModel`
+  - Flat serializable component properties (`...props`), where dynamic values use A2UI v1.0 `DataBinding` objects (`{ "@path": "/json/pointer" }`) resolved reactively against the surface's `dataModel`
   - `children?: string[]` — ordered child node IDs
 - **Catalog Manifest (`A2UICatalogSchema`)**:
   - Optional Zod-backed prop schemas per catalog component name so both backend prompts and frontend rendering can validate props strictly before mounting.
-- **Data Model Patch (`updateDataModel`)**:
-  - Shallow or JSON-Pointer path updates merged into the surface's reactive data store.
 
 #### 2.2.5 Approval Tier Contracts
 
@@ -196,8 +202,9 @@ useSidekickTool(
 4. Supports both **app-shell scope** (`scope: 'app'`, registered in `App.vue` / layout shell for navigation and global intents) and **view scope** (`scope: 'view'`, registered in active route/panel components).
 
 **Progressive WebMCP Mirroring (`useWebMCP`):**
-- When `mirrorWebMCP` is enabled (default `true`), `useSidekickTool` mirrors the registration to VueUse's `useWebMCP` (`document.modelContext`), converting the Zod 4 input schema via `z.toJSONSchema()`.
-- If `document.modelContext` is unavailable (SSR, older browsers, or non-WebMCP environments), the mirror is a safe, zero-error no-op.
+- `@vueuse/core` is declared as an **optional peer dependency** of `@twoboots/sidekick-vue`.
+- When `mirrorWebMCP` is enabled (default `true`), `useSidekickTool` mirrors the registration through a progressive-enhancement adapter to VueUse's `useWebMCP` (`document.modelContext`), converting the Zod 4 input schema via `z.toJSONSchema()`.
+- If `@vueuse/core` is not installed, `document.modelContext` is unavailable, or SSR is active, the mirror is a safe, zero-error no-op.
 - WebMCP teardown is bound to the same `onScopeDispose` lifecycle so browser-level agent tool lists stay synchronized with active Vue views.
 
 #### 2.3.3 `useSidekickContext`
@@ -226,7 +233,7 @@ Unified streaming client composable supporting both `'command'` and `'conversati
 - **Automatic Event Dispatch**:
   - `spoken` -> appends to active turn transcript.
   - `a2ui` -> patches `surfaces` reactive state.
-  - `client_tool` -> invokes `registry.invoke(toolName, args)` and, if `expectResult` is true, posts the tool result back to the host's `/tool-result` endpoint.
+  - `client_tool` -> invokes `registry.invoke(toolName, args)` and, if `expectResult` is true, dispatches the result via a configurable `onToolResult` transport hook or defaults to `POST /tool-result` (`{ turnId, callId, result }`).
   - `invalidate` -> invokes host-configured `onInvalidate(keys: string[])` callback (e.g., wiring directly into TanStack Query `queryClient.invalidateQueries` or Pinia store refreshes).
   - `action_required` -> adds a pending approval entry to `pendingActions`.
 
@@ -253,7 +260,7 @@ Headless declarative A2UI renderer:
 ```
 
 - Looks up `catalog[node.component]` strictly via `Object.hasOwn(catalog, node.component)` (preventing prototype-chain lookups like `constructor` or `__proto__`).
-- Resolves `{ $bind: '/path' }` prop bindings against `surface.dataModel` reactively.
+- Resolves A2UI v1.0 `{ "@path": "/json/pointer" }` bindings against `surface.dataModel` reactively.
 - Recursively renders `node.children` by ID with cycle detection (visited `Set<string>`) to prevent infinite recursion from malformed payloads.
 - Never uses `v-html`, never passes raw strings to `<component :is="...">`, and strips forbidden event/HTML injection keys (`innerHTML`, `outerHTML`, `on*` string handlers).
 
@@ -369,9 +376,9 @@ This is a greenfield framework repository. Delivery is phased into five sequenti
 
 ---
 
-## 6. Open Questions & Discussion Topics
+## 6. Resolved Architectural Decisions
 
-1. **Client Tool Round-Trip Transport**: When a `client_tool` event specifies `expectResult: true`, should `@twoboots/sidekick-vue` default to posting results to a configurable `toolResultEndpoint` (e.g., `POST /tool-result` with `{ turnId, callId, result }`), or also support an in-memory callback for custom transports (e.g., WebSockets)?
-2. **A2UI Data Binding Syntax**: Is `{ $bind: '/json/pointer' }` the preferred binding shape, or should we also support shorthand template interpolation strings (e.g., `"{{ /metrics/openCount }}"`) in Track 2/3?
-3. **WebMCP Adapter Packaging**: Should `@vueuse/core` be a required dependency of `@twoboots/sidekick-vue` or an optional peer dependency with a thin native `document.modelContext` fallback when `@vueuse/core` is not installed?
-4. **Build Bundler Choice**: For publishing `packages/*` (`core`, `vue`, `voice`), do we prefer `tsdown` / `vite` library mode with `vite-plugin-dts`, or pure `tsc` for `core` and Vite library mode for `vue`/`voice`?
+1. **Client Tool Round-Trip Transport**: When `client_tool` specifies `expectResult: true`, `@twoboots/sidekick-vue` defaults to `POST /tool-result` (configurable endpoint) and supports a custom `onToolResult` transport hook for WebSockets, mock agents, or custom protocols.
+2. **A2UI Protocol Alignment**: Strictly aligned with **A2UI v1.0** — `version: "1.0"`, `{ "@path": "/json/pointer" }` (RFC 6901) data bindings, flat component props, `updateComponents`, `updateDataModel` with upsert and `value: null` delete semantics, and `deleteSurface`.
+3. **WebMCP Adapter Packaging**: `@vueuse/core` is an **optional peer dependency** of `@twoboots/sidekick-vue`, accessed via a progressive-enhancement adapter that mirrors to VueUse's `useWebMCP` when installed and supported, and gracefully no-ops otherwise.
+4. **Package Build Strategy**: Pure `tsc` for `@twoboots/sidekick-core` and `@twoboots/sidekick-voice` (matching `carve` with zero bundler overhead), and Vite library mode + `vue-tsc` / `vite-plugin-dts` for `@twoboots/sidekick-vue` to compile `SidekickSurface.vue`.

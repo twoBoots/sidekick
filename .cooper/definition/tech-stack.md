@@ -20,8 +20,8 @@
 
 - **Schema & Validation**: Zod 4 (`zod@^4`) with native `z.toJSONSchema()` for JSON Schema generation.
 - **UI Framework**: Vue `^3.5.0` (Composition API, `<script setup>`, `onScopeDispose`, `shallowRef`, `provide`/`inject`).
-- **Browser & WebMCP Integration**: `@vueuse/core` (`useWebMCP` progressive enhancement when `document.modelContext` is available, graceful no-op otherwise).
-- **Build Tooling**: Vite + TypeScript declarations (`tsc` / `vite-plugin-dts` or `tsdown`, finalized per package track).
+- **Browser & WebMCP Integration**: `@vueuse/core` as an optional peer dependency of `@twoboots/sidekick-vue` (`useWebMCP` progressive enhancement when installed and `document.modelContext` is available, graceful no-op otherwise).
+- **Build Tooling**: Pure `tsc` for `@twoboots/sidekick-core` and `@twoboots/sidekick-voice`; Vite library mode + `vue-tsc` / `vite-plugin-dts` for `@twoboots/sidekick-vue`.
 
 ## Testing & Quality Gates
 
