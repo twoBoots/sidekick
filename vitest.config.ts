@@ -20,7 +20,11 @@ export default defineConfig({
   test: {
     globals: true,
     environment: 'happy-dom',
-    include: ['packages/**/*.spec.{ts,tsx}', 'apps/**/*.spec.{ts,tsx}'],
+    include: [
+      'packages/**/*.spec.{ts,tsx}',
+      'apps/**/*.spec.{ts,tsx}',
+      'docs/snippets/**/*.spec.{ts,tsx}',
+    ],
     coverage: {
       provider: 'v8',
       include: ['packages/*/src/**/*.ts'],

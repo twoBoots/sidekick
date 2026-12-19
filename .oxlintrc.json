@@ -20,5 +20,12 @@
     "no-unused-vars": "error",
     "no-explicit-any": "error"
   },
-  "ignorePatterns": ["**/node_modules/**", "**/dist/**", "**/coverage/**", ".worktrees/**"]
+  "ignorePatterns": [
+    "**/node_modules/**",
+    "**/dist/**",
+    "**/coverage/**",
+    "docs/.vitepress/dist/**",
+    "docs/.vitepress/cache/**",
+    ".worktrees/**"
+  ]
 }
