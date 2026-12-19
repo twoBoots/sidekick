@@ -39,3 +39,6 @@ jobs:
 
       - name: Build workspaces
         run: npm run build
+
+      - name: Build VitePress docs & embedded playground
+        run: npm run docs:build
