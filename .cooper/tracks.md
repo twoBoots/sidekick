@@ -22,3 +22,5 @@ All active, planned, and completed Cooper RFCs and implementation tracks are reg
       - Worktree: Teardown complete
       - Link: [.cooper/active/sidekick-voice/index.md](./active/sidekick-voice/index.md)
     - [ ] Track 5: `sidekick-playground` — `apps/playground` Vue 3 + Vite interactive demo with mock SSE agent, A2UI catalog, live tool controls, approval cards, and optional voice mode.
+      - Worktree: `.worktrees/sidekick-playground`
+      - Link: [.cooper/active/sidekick-playground/index.md](./active/sidekick-playground/index.md)
