@@ -1,0 +1,32 @@
+{
+  "name": "@twoboots/sidekick-core",
+  "version": "0.1.0",
+  "description": "Pure TypeScript and Zod 4 protocol contracts, SSE events, A2UI schemas, and approval tiers for Sidekick",
+  "keywords": [
+    "a2ui",
+    "ai",
+    "sidekick",
+    "sse",
+    "zod"
+  ],
+  "license": "MIT",
+  "author": "twoBoots",
+  "type": "module",
+  "sideEffects": false,
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit -p tsconfig.typecheck.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  }
+}

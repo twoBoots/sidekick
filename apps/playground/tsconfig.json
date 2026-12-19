@@ -1,0 +1,13 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "rootDir": "../..",
+    "paths": {
+      "@twoboots/sidekick-core": ["../../packages/core/src/index.ts"],
+      "@twoboots/sidekick-vue": ["../../packages/vue/src/index.ts"],
+      "@twoboots/sidekick-voice": ["../../packages/voice/src/index.ts"]
+    }
+  },
+  "include": ["src/**/*", "src/**/*.vue"]
+}
