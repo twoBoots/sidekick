@@ -1,0 +1,26 @@
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+coverage/
+
+# Environment & local overrides
+.env
+.env.local
+.env.*.local
+
+# Editor & OS files
+.DS_Store
+*.swp
+*.swo
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+
+# Logs
+*.log
+npm-debug.log*
+
+# Troop isolated worktrees
+.worktrees/
