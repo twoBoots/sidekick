@@ -1,10 +1,10 @@
 # `@twoboots/sidekick-core` API Reference
 
-Pure TypeScript and Zod 4 protocol contracts, client tool catalogs, A2UI v1.0 schemas and JSON Pointer helpers, SSE parser, and approval/mode schemas.
+Pure TypeScript + Zod 4 tool contracts, A2UI v1.0 schemas, RFC 6901 JSON Pointer helpers, SSE event schemas, and incremental SSE parser.
 
 ## Version
 
-| Export                  | Type           | Value / Description          |
+| Export                  | Type           | Value                        |
 | :---------------------- | :------------- | :--------------------------- |
 | `SIDEKICK_CORE_VERSION` | `const string` | Package version (`'0.1.0'`). |
 
@@ -23,19 +23,19 @@ Pure TypeScript and Zod 4 protocol contracts, client tool catalogs, A2UI v1.0 sc
 
 ### `defineSidekickTools(definitionsInput)`
 
-Defines a canonical, prototype-safe Sidekick client tool catalog backed by Zod 4 schemas. Rejects empty tool names and prototype-polluting names (`__proto__`, `constructor`, `prototype`).
+Builds a frozen, prototype-safe client tool catalog backed by Zod 4 schemas. Rejects empty names and prototype keys (`__proto__`, `constructor`, `prototype`).
 
-Returns a `SidekickToolCatalog<TDefs>` with:
+Returns `SidekickToolCatalog<TDefs>`:
 
-| Member                        | Signature                                                                | Description                                                                                                                           |
-| :---------------------------- | :----------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------ |
-| `tools`                       | `SidekickToolDefinitionsMap<TDefs>`                                      | Frozen map of normalized tool definitions keyed by tool name.                                                                         |
-| `definitions`                 | `SidekickToolDefinitionsMap<TDefs>`                                      | Alias for `tools`.                                                                                                                    |
-| `get(name)`                   | `(name: string) => SidekickToolDefinition \| undefined`                  | Own-property lookup for a tool definition.                                                                                            |
-| `list()`                      | `() => readonly SidekickToolDefinition[]`                                | Returns a shallow copy of all definitions in declaration order.                                                                       |
-| `selectActive(activeNames)`   | `(activeNames: readonly string[]) => readonly SidekickToolDefinition[]`  | Intersects client-reported active tool names against the canonical catalog, deduplicating and dropping unknown keys.                  |
-| `toJSONSchemas(activeNames?)` | `(activeNames?: readonly string[]) => readonly SidekickToolJSONSchema[]` | Serializes all or active tools to JSON Schema via `z.toJSONSchema()`.                                                                 |
-| `validateArgs(name, rawArgs)` | `(name: string, rawArgs: unknown) => SidekickToolValidationResult`       | Validates raw arguments against the tool's Zod schema (`{ ok: true, data }` or `{ ok: false, error: 'unknown_tool' \| z.ZodError }`). |
+| Member                        | Signature                                                                | Description                                                                                                          |
+| :---------------------------- | :----------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------- |
+| `tools`                       | `SidekickToolDefinitionsMap<TDefs>`                                      | Frozen map of normalised tool definitions keyed by name.                                                             |
+| `definitions`                 | `SidekickToolDefinitionsMap<TDefs>`                                      | Alias for `tools`.                                                                                                   |
+| `get(name)`                   | `(name: string) => SidekickToolDefinition \| undefined`                  | Own-property lookup (`Object.hasOwn`).                                                                               |
+| `list()`                      | `() => readonly SidekickToolDefinition[]`                                | Shallow copy of all definitions in declaration order.                                                                |
+| `selectActive(activeNames)`   | `(activeNames: readonly string[]) => readonly SidekickToolDefinition[]`  | Intersects client `activeTools` against the canonical catalog, deduplicating and dropping unknown or prototype keys. |
+| `toJSONSchemas(activeNames?)` | `(activeNames?: readonly string[]) => readonly SidekickToolJSONSchema[]` | Serialises all or active tools to JSON Schema via `z.toJSONSchema()`.                                                |
+| `validateArgs(name, rawArgs)` | `(name: string, rawArgs: unknown) => SidekickToolValidationResult`       | Validates raw arguments (`{ ok: true, data }` or `{ ok: false, error: 'unknown_tool' \| z.ZodError }`).              |
 
 #### Tool Catalog Types
 
@@ -54,13 +54,13 @@ Returns a `SidekickToolCatalog<TDefs>` with:
 
 ### Functions
 
-| Export                                     | Signature                                                                                                | Description                                                                                                                                         |
-| :----------------------------------------- | :------------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `defineA2UICatalog(entries)`               | `(entries: Record<string, A2UICatalogInputEntry>) => A2UICatalogManifest`                                | Defines a prototype-safe A2UI component catalog with optional Zod 4 prop schemas (`has`, `get`, `list`, `validateProps`, `toJSONSchemas`).          |
-| `isDataBinding(value)`                     | `(value: unknown) => value is A2UIDataBinding`                                                           | Type guard checking whether `value` matches `{ "@path": "/..." }`.                                                                                  |
-| `parseJsonPointer(pointer)`                | `(pointer: string) => string[]`                                                                          | Parses an RFC 6901 JSON Pointer starting with `/`, unescaping `~1`/`~0` and rejecting prototype-polluting segments.                                 |
-| `resolveJsonPointer(root, pointer)`        | `(root: unknown, pointer: string) => unknown`                                                            | Safely resolves an RFC 6901 JSON Pointer against `root` without prototype traversal.                                                                |
-| `applyDataModelUpdate(model, path, value)` | `(model: Record<string, unknown>, path: string \| undefined, value: unknown) => Record<string, unknown>` | Immutably updates `model` at `path`: replaces root when `path` is omitted or `'/'`, upserts nested objects, and deletes keys when `value === null`. |
+| Export                                     | Signature                                                                                                | Description                                                                                                                           |
+| :----------------------------------------- | :------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------ |
+| `defineA2UICatalog(entries)`               | `(entries: Record<string, A2UICatalogInputEntry>) => A2UICatalogManifest`                                | Defines a prototype-safe A2UI catalog with optional Zod 4 prop schemas (`has`, `get`, `list`, `validateProps`, `toJSONSchemas`).      |
+| `isDataBinding(value)`                     | `(value: unknown) => value is A2UIDataBinding`                                                           | Type guard checking whether `value` matches `{ "@path": "/..." }`.                                                                    |
+| `parseJsonPointer(pointer)`                | `(pointer: string) => string[]`                                                                          | Parses an RFC 6901 JSON Pointer starting with `/`, unescaping `~1`/`~0` and rejecting prototype-polluting segments.                   |
+| `resolveJsonPointer(root, pointer)`        | `(root: unknown, pointer: string) => unknown`                                                            | Resolves an RFC 6901 JSON Pointer against `root` without prototype traversal.                                                         |
+| `applyDataModelUpdate(model, path, value)` | `(model: Record<string, unknown>, path: string \| undefined, value: unknown) => Record<string, unknown>` | Immutably updates `model` at `path`: replaces root when omitted or `'/'`, upserts nested objects, deletes keys when `value === null`. |
 
 ### A2UI Schemas & Types
 
@@ -79,7 +79,7 @@ Additional catalog types: `A2UICatalogComponentDefinition`, `A2UICatalogComponen
 
 ### Event Schemas & Types
 
-| Schema                              | Type                          | `type` Discriminator | Payload Highlights                                                                               |
+| Schema                              | Type                          | `type` Discriminator | Payload Fields                                                                                   |
 | :---------------------------------- | :---------------------------- | :------------------- | :----------------------------------------------------------------------------------------------- |
 | `SidekickTurnStartEventSchema`      | `SidekickTurnStartEvent`      | `'turn_start'`       | `turnId`, `sessionId?`, `mode`                                                                   |
 | `SidekickSpokenEventSchema`         | `SidekickSpokenEvent`         | `'spoken'`           | `turnId`, `delta`, `final`                                                                       |
@@ -89,25 +89,25 @@ Additional catalog types: `A2UICatalogComponentDefinition`, `A2UICatalogComponen
 | `SidekickActionRequiredEventSchema` | `SidekickActionRequiredEvent` | `'action_required'`  | `turnId`, `actionId`, `tier`, `title`, `summary`, `details?`, `confirmationPhrase?`, `expiresAt` |
 | `SidekickTurnEndEventSchema`        | `SidekickTurnEndEvent`        | `'turn_end'`         | `turnId`, `finishReason` (`'stop' \| 'action_pending' \| 'cancelled'`)                           |
 | `SidekickErrorEventSchema`          | `SidekickErrorEvent`          | `'error'`            | `turnId?`, `code`, `message`, `retryable`                                                        |
-| `SidekickEventSchema`               | `SidekickEvent`               | —                    | Discriminated union of all 8 event schemas above.                                                |
+| `SidekickEventSchema`               | `SidekickEvent`               | -                    | Discriminated union of all 8 event schemas above.                                                |
 
 Supporting enums: `SidekickActionRequiredTierSchema` / `SidekickActionRequiredTier` (`'confirm' | 'explicit'`), `SidekickFinishReasonSchema` / `SidekickFinishReason` (`'stop' | 'action_pending' | 'cancelled'`).
 
 ### Request & Response Envelopes
 
-| Schema                            | Type                        | Endpoint            | Description                                                 |
+| Schema                            | Type                        | Endpoint            | Shape                                                       |
 | :-------------------------------- | :-------------------------- | :------------------ | :---------------------------------------------------------- |
 | `SidekickStreamRequestSchema`     | `SidekickStreamRequest`     | `POST /stream`      | `{ mode, sessionId?, turnId, input, activeTools, context }` |
 | `SidekickActionRequestSchema`     | `SidekickActionRequest`     | `POST /action`      | `{ actionId, confirmed, confirmationInput?, sessionId? }`   |
-| `SidekickActionStatusSchema`      | `SidekickActionStatus`      | —                   | `'completed' \| 'rejected' \| 'failed'`                     |
+| `SidekickActionStatusSchema`      | `SidekickActionStatus`      | -                   | `'completed' \| 'rejected' \| 'failed'`                     |
 | `SidekickActionResponseSchema`    | `SidekickActionResponse`    | `POST /action`      | `{ actionId, status, message?, result?, invalidate? }`      |
 | `SidekickToolResultRequestSchema` | `SidekickToolResultRequest` | `POST /tool-result` | `{ turnId, callId, sessionId?, result?, error? }`           |
 
 ## Incremental SSE Parser
 
-| Export                      | Signature / Shape                                                                        | Description                                                                                                                                                                                        |
-| :-------------------------- | :--------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `createSSEParser(onResult)` | `(onResult: (result: SidekickSSEParseResult) => void) => SidekickSSEParser`              | Stateful line-buffered parser decoding UTF-8 chunks, normalizing `\r\n`/`\r`/`\n`, skipping comments/keep-alives, joining multi-line `data:` fields, and validating against `SidekickEventSchema`. |
-| `parseSSEStream(stream)`    | `(stream: ReadableStream<Uint8Array>) => AsyncGenerator<SidekickSSEParseResult>`         | Async generator yielding validated `SidekickSSEParseResult` frames from a fetch `ReadableStream`.                                                                                                  |
-| `SidekickSSEParser`         | `{ feed(chunk: Uint8Array \| string): void; flush(): void }`                             | Parser controller interface.                                                                                                                                                                       |
-| `SidekickSSEParseResult`    | `{ ok: true; event; id?; eventName? } \| { ok: false; rawData; error; id?; eventName? }` | Frame parse result union.                                                                                                                                                                          |
+| Export                      | Signature / Shape                                                                        | Description                                                                                                                                                              |
+| :-------------------------- | :--------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `createSSEParser(onResult)` | `(onResult: (result: SidekickSSEParseResult) => void) => SidekickSSEParser`              | Line-buffered UTF-8 parser normalising `\r\n`/`\r`/`\n`, skipping comments/keep-alives, joining multi-line `data:` fields, and validating against `SidekickEventSchema`. |
+| `parseSSEStream(stream)`    | `(stream: ReadableStream<Uint8Array>) => AsyncGenerator<SidekickSSEParseResult>`         | Async generator yielding validated `SidekickSSEParseResult` frames from a `ReadableStream`.                                                                              |
+| `SidekickSSEParser`         | `{ feed(chunk: Uint8Array \| string): void; flush(): void }`                             | Parser controller interface.                                                                                                                                             |
+| `SidekickSSEParseResult`    | `{ ok: true; event; id?; eventName? } \| { ok: false; rawData; error; id?; eventName? }` | Frame parse result union.                                                                                                                                                |
