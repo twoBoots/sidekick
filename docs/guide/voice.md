@@ -1,14 +1,14 @@
 # Voice (Deepgram Flux)
 
-`@twoboots/sidekick-voice` is an optional package providing `useSidekickVoice` for low-latency Push-to-Talk (`ptt`) and Hands-Free Live (`live`) conversations over direct browser-to-Deepgram Flux WebSockets.
+`@twoboots/sidekick-voice` is an optional package providing `useSidekickVoice` for Push-to-Talk (`ptt`) and Hands-Free Live (`live`) voice over direct browser-to-Deepgram Flux WebSockets.
 
 ## Ephemeral JWT Handshake
 
-Browsers never receive your long-lived Deepgram API key, and tokens are **never** placed in WebSocket URL query parameters (which could leak into server logs or browser history). Instead:
+Long-lived Deepgram API keys stay on your server. Tokens never go in WebSocket URL query strings.
 
-1. Your host backend mints a short-lived ephemeral JWT.
-2. `useSidekickVoice` calls `options.getToken()` and constructs the Flux URL via `buildDeepgramFluxUrl` (explicitly stripping any `token`, `jwt`, `access_token`, or `authorization` query params).
-3. `useSidekickVoice` opens the WebSocket passing `buildDeepgramSubprotocols(token.jwt)` (`['token', jwt]`) as the WebSocket subprotocol tuple.
+1. Your backend mints a short-lived ephemeral JWT.
+2. `useSidekickVoice` calls `options.getToken()` and builds the Flux URL via `buildDeepgramFluxUrl` (stripping any `token`, `jwt`, `access_token`, or `authorization` query params).
+3. `useSidekickVoice` opens the WebSocket with `buildDeepgramSubprotocols(token.jwt)` (`['token', jwt]`).
 
 ```mermaid
 sequenceDiagram
@@ -26,9 +26,9 @@ sequenceDiagram
   end
 ```
 
-## Voice Finite State Machine
+## Voice State Machine
 
-`useSidekickVoice` models the voice session as an explicit 6-state FSM (`state: Ref<SidekickVoiceState>`):
+`useSidekickVoice` tracks the session as a 6-state FSM (`state: Ref<SidekickVoiceState>`):
 
 ```mermaid
 stateDiagram-v2
@@ -52,18 +52,18 @@ stateDiagram-v2
 
 ### Push-to-Talk (`ptt`)
 
-- `buildDeepgramFluxUrl({ mode: 'ptt' })` sets `eot_threshold=1.0` and omits `eager_eot_threshold` so Deepgram waits until you explicitly release the key.
-- Wire `useSidekickHotkey` with `{ onPress, onRelease }` hold-to-talk callbacks:
+- `buildDeepgramFluxUrl({ mode: 'ptt' })` sets `eot_threshold=1.0` and omits `eager_eot_threshold` so Flux waits for explicit key release.
+- Bind `useSidekickHotkey` with `{ onPress, onRelease }`:
   - `onPress`: `voice.start('ptt')`
-  - `onRelease`: `voice.releasePTT()` — stops microphone capture, sends `{ type: 'ForceEndTurn' }`, and transitions `state` to `'processing'`.
-- When Deepgram emits `EndOfTurn`, `onTranscript` is invoked with `{ mode: 'command', eager: false }`.
+  - `onRelease`: `voice.releasePTT()` - stops mic capture, sends `{ type: 'ForceEndTurn' }`, and moves `state` to `'processing'`.
+- On `EndOfTurn`, `onTranscript` runs with `{ mode: 'command', eager: false }`.
 
 ### Hands-Free Live (`live`)
 
-- `buildDeepgramFluxUrl({ mode: 'live' })` sets `eot_threshold=0.7` and `eager_eot_threshold=0.5` by default (configurable via `eotThreshold` and `eagerEotThreshold`).
-- **Speculative `EagerEndOfTurn`**: Deepgram emits `EagerEndOfTurn` when the user appears finished speaking; `useSidekickVoice` triggers `onTranscript(transcript, { mode: 'conversation', eager: true, signal })` early.
-- **Automatic `TurnResumed` Cancellation**: If the user keeps speaking, Deepgram emits `TurnResumed`. `useSidekickVoice` aborts the speculative `AbortSignal`, flushes any speculative audio playback, and returns to `'listening'`.
-- **Native Barge-In**: If the user starts speaking (`StartOfTurn`) while `state === 'speaking'`, `useSidekickVoice` immediately calls `playback.flush()`, aborts active turn/speak controllers, transitions to `'listening'`, and fires `onBargeIn()`.
+- `buildDeepgramFluxUrl({ mode: 'live' })` defaults to `eot_threshold=0.7` and `eager_eot_threshold=0.5` (overridable via `eotThreshold` and `eagerEotThreshold`).
+- **Speculative `EagerEndOfTurn`**: Triggers `onTranscript(transcript, { mode: 'conversation', eager: true, signal })` before final EOT.
+- **`TurnResumed` abort**: If the user keeps speaking, `useSidekickVoice` aborts the speculative `AbortSignal`, flushes queued audio, and returns to `'listening'`.
+- **Native barge-in**: On `StartOfTurn` while `state === 'speaking'`, `useSidekickVoice` calls `playback.flush()`, aborts active turn/speak controllers, transitions to `'listening'`, and fires `onBargeIn()`.
 
 ## Example: Push-to-Talk with `useSidekickHotkey`
 

@@ -1,26 +1,30 @@
 # Getting Started
 
-`@twoboots/sidekick` is a modular, headless-first Vue 3.5+ framework for embedding an AI sidekick into web applications. It separates protocol contracts (`@twoboots/sidekick-core`), reactive Vue composables and A2UI rendering (`@twoboots/sidekick-vue`), and optional browser voice (`@twoboots/sidekick-voice`).
+`@twoboots/sidekick` splits AI sidekick integration into three packages:
 
-## Installation
+- `@twoboots/sidekick-core`: Zod 4 tool contracts, SSE parser, A2UI v1.0 schemas, and approval/mode types. No Vue or DOM dependencies.
+- `@twoboots/sidekick-vue`: Vue 3.5+ composables, reactive tool/context registry, WebMCP mirroring, and `SidekickSurface.vue`.
+- `@twoboots/sidekick-voice`: Optional Deepgram Flux STT/TTS composable and browser PCM16 audio adapters.
 
-Install the core and Vue packages along with their peer dependencies (`vue` ^3.5.0 and `zod` ^4.x):
+## Install
 
 ```bash
 npm install @twoboots/sidekick-core @twoboots/sidekick-vue vue zod
 ```
 
-Optionally add `@twoboots/sidekick-voice` for Deepgram Flux push-to-talk and hands-free live voice, and `@vueuse/core` if you want to pass `useWebMCP` as a progressive WebMCP adapter:
+Optional voice support:
 
 ```bash
 npm install @twoboots/sidekick-voice
 ```
 
-## Quickstart: Task Board Workspace
+Install `@vueuse/core` if you want to pass `useWebMCP` as a custom WebMCP adapter.
 
-### 1. Define Shared Client Tool Contracts
+## Quickstart
 
-Keep tool definitions in a shared module imported by both your Vue frontend and your backend agent server. The client only transmits active tool names (`activeTools`), while the server serializes the canonical JSON Schemas via `toJSONSchemas()`.
+### 1. Define Shared Tool Contracts
+
+Put tool definitions in a shared module imported by both frontend and backend. The browser only sends active tool names (`activeTools`). The server resolves canonical schemas via `toJSONSchemas()`.
 
 ```ts
 // shared/tools.ts
@@ -47,9 +51,9 @@ export const workspaceTools = defineSidekickTools({
 });
 ```
 
-### 2. Provide Sidekick in Your Root App
+### 2. Provide Sidekick at App Root
 
-Install or provide a Sidekick instance at the root of your Vue application using `provideSidekick()` (inside `setup()`) or `app.use(createSidekick())`:
+Call `provideSidekick()` in root `setup()` or register `app.use(createSidekick())`.
 
 ```vue
 <!-- App.vue -->
@@ -65,9 +69,9 @@ provideSidekick();
 </template>
 ```
 
-### 3. Register View Tools, Stream Turns, and Render A2UI Surfaces
+If you call `useSidekickTool` or `useSidekickClient` in the same component as `provideSidekick()`, pass `{ sidekick }` explicitly - Vue `inject()` only walks ancestor components.
 
-Inside your workspace view, register view-scoped tools with `useSidekickTool`, expose active context with `useSidekickContext`, stream turns via `useSidekickClient`, and render A2UI v1.0 surfaces through your approved component catalog with `SidekickSurface`:
+### 3. Bind Tools, Stream Turns, Render Surfaces
 
 ```vue
 <!-- TaskBoard.vue -->
@@ -125,10 +129,10 @@ const catalog: Record<string, Component> = { TaskMetric };
 </template>
 ```
 
-## Next Steps
+## Next
 
-- Understand the [Architecture & Security Model](./architecture.md)
-- Explore [Tools & WebMCP Mirroring](./tools-and-webmcp.md)
-- Learn how [A2UI v1.0 Surfaces](./a2ui.md) render safely
-- Configure [Dual Interaction Modes & 3-Tier Approvals](./modes-and-approvals.md)
-- Add [Deepgram Flux Voice](./voice.md)
+- [Architecture & Security](./architecture.md)
+- [Tools & WebMCP](./tools-and-webmcp.md)
+- [A2UI v1.0 Surfaces](./a2ui.md)
+- [Modes & Approvals](./modes-and-approvals.md)
+- [Voice (Deepgram Flux)](./voice.md)

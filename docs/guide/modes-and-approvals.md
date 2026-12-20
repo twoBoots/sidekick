@@ -1,27 +1,27 @@
-# Dual Interaction Modes & 3-Tier Approvals
+# Modes & Approvals
 
-`useSidekickClient` supports two distinct UX workflows over the same SSE transport, paired with a deterministic 3-tier safety model for mutating actions.
+`useSidekickClient` runs two interaction modes over one SSE stream and enforces a 3-tier safety model for mutating actions.
 
 ## Short Commands vs Long-Lived Conversations
 
-| Mode                                          | Method                                  | Reactive Target                     | Typical UX                                                                                                                                           |
-| :-------------------------------------------- | :-------------------------------------- | :---------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Short Commands (`command`)**                | `client.sendCommand(input, overrides?)` | `client.lastCommand`                | Command palette (`Mod+K`), push-to-talk voice shortcuts, quick workspace actions. Does not pollute chat history or require a persistent `sessionId`. |
-| **Long-Lived Conversations (`conversation`)** | `client.sendMessage(input, overrides?)` | `client.turns` & `client.sessionId` | Persistent sidekick drawer or multi-turn panel. Automatically generates or reuses `sessionId` across turns.                                          |
+| Mode                                          | Method                                  | Reactive Target                     | Behaviour                                                                                                           |
+| :-------------------------------------------- | :-------------------------------------- | :---------------------------------- | :------------------------------------------------------------------------------------------------------------------ |
+| **Short Commands (`command`)**                | `client.sendCommand(input, overrides?)` | `client.lastCommand`                | Ephemeral single-turn requests (command palette `Mod+K`, PTT). Does not append to `turns` or require a `sessionId`. |
+| **Long-Lived Conversations (`conversation`)** | `client.sendMessage(input, overrides?)` | `client.turns` & `client.sessionId` | Persistent multi-turn drawer. Generates or reuses `sessionId` across turns.                                         |
 
-Calling `sendCommand` or `sendMessage` cancels any active in-flight stream (`AbortController`) before starting the new turn, and `clearConversation()` resets `sessionId`, `turns`, `lastCommand`, `surfaces`, `pendingActions`, and `lastError`.
+Calling `sendCommand` or `sendMessage` aborts any in-flight stream (`AbortController`) before starting the new turn. `clearConversation()` resets `sessionId`, `turns`, `lastCommand`, `surfaces`, `pendingActions`, and `lastError`.
 
-## 3-Tier Safety & Approval Flow
+## 3-Tier Approval Model
 
-Every Sidekick tool and server action declares one of three `SidekickApprovalTier` values:
+Every tool and server action declares one `SidekickApprovalTier`:
 
-1. **`read`**: Safe, non-mutating reads or view filters (e.g. `filterTasks`, `selectTask`). Executes immediately without user interruption.
-2. **`confirm`**: Reversible or low-blast-radius mutations (e.g. moving a task to `done`, assigning a reviewer). The server emits an `action_required` SSE event (`tier: 'confirm'`) and ends the turn with `finishReason: 'action_pending'`. The UI displays an approval card with Confirm / Reject buttons.
-3. **`explicit`**: High-impact or irreversible mutations (e.g. `archiveProject`, deleting workspace records). The server emits `action_required` (`tier: 'explicit'`) with an explicit `confirmationPhrase` (for example, `"ARCHIVE-ALPHA"`) that the user must type into `confirmationInput` before confirming.
+1. **`read`**: Non-mutating queries and local UI filters (`filterTasks`, `selectTask`). Runs immediately.
+2. **`confirm`**: Reversible or low-impact mutations (moving a task to `done`, archiving completed items). The server emits `action_required` (`tier: 'confirm'`) and ends the turn with `finishReason: 'action_pending'`. The UI renders Confirm / Reject buttons.
+3. **`explicit`**: High-impact or irreversible mutations (`archiveProject`, resetting a workspace). The server emits `action_required` (`tier: 'explicit'`) with a `confirmationPhrase` (e.g. `"ARCHIVE-ALPHA"`) that the user must enter in `confirmationInput` before submitting.
 
 ## Deterministic `POST /action` Execution
 
-Unlike chat loops that send "yes, go ahead" back to an LLM and risk hallucinated parameters or dropped confirmations, Sidekick executes confirmed actions deterministically via `client.executeAction(actionId, decision)` (`POST /action`):
+Confirmed actions do not round-trip back through the LLM. `client.executeAction(actionId, decision)` posts directly to `POST /action`:
 
 ```ts
 // Confirm tier
@@ -37,11 +37,11 @@ await client.executeAction(action.actionId, {
 });
 ```
 
-`executeAction` transitions the pending action's status from `'pending'` to `'executing'`, then to the validated `SidekickActionResponse` status (`'completed'`, `'rejected'`, or `'failed'`).
+`executeAction` moves the pending action from `'pending'` to `'executing'`, then to the validated `SidekickActionResponse` status (`'completed'`, `'rejected'`, or `'failed'`).
 
 ## Cache Invalidation (`onInvalidate`)
 
-Both `invalidate` SSE events (streamed during a turn) and `POST /action` responses containing `invalidate: string[]` invoke your `onInvalidate(keys)` callback so your host app (TanStack Query, Pinia, or custom stores) can immediately refetch stale workspace data:
+Both `invalidate` SSE events and `POST /action` responses carrying `invalidate: string[]` call `onInvalidate(keys)` so your data layer (TanStack Query, Pinia, or custom stores) refetches stale records:
 
 ```ts
 const client = useSidekickClient({

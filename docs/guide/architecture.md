@@ -1,16 +1,16 @@
-# Architecture & Security Model
+# Architecture & Security
 
-Sidekick is organized as a focused TypeScript monorepo where pure protocol contracts are shared between browser and backend runtimes without pulling Vue or browser globals into server code.
+Protocol contracts live in `@twoboots/sidekick-core` with zero Vue or browser dependencies. Server and client import the same schemas.
 
-## Monorepo Topology
+## Monorepo Layout
 
-| Workspace         | Package                         | Purpose                                                                                                               |
-| :---------------- | :------------------------------ | :-------------------------------------------------------------------------------------------------------------------- |
-| `packages/core`   | `@twoboots/sidekick-core`       | Pure TypeScript + Zod 4 tool contracts, SSE parser, A2UI v1.0 schemas, JSON Pointer helpers, and approval/mode types. |
-| `packages/vue`    | `@twoboots/sidekick-vue`        | Headless Vue 3.5+ composables, reactive tool/context registry, WebMCP mirroring, and `SidekickSurface.vue`.           |
-| `packages/voice`  | `@twoboots/sidekick-voice`      | Optional Deepgram Flux STT/TTS composable (`useSidekickVoice`) and browser PCM16 capture/playback helpers.            |
-| `apps/playground` | `@twoboots/sidekick-playground` | Interactive Vue 3 + Vite Task Board demo with a mock SSE agent and voice simulator.                                   |
-| `docs`            | `@twoboots/sidekick-docs`       | VitePress documentation site and CI-verified executable snippets.                                                     |
+| Workspace         | Package                         | Responsibility                                                                                               |
+| :---------------- | :------------------------------ | :----------------------------------------------------------------------------------------------------------- |
+| `packages/core`   | `@twoboots/sidekick-core`       | Zod 4 tool contracts, SSE parser, A2UI v1.0 schemas, RFC 6901 JSON Pointer helpers, and mode/approval types. |
+| `packages/vue`    | `@twoboots/sidekick-vue`        | Vue 3.5+ composables, reactive tool/context registry, WebMCP adapter, and `SidekickSurface.vue`.             |
+| `packages/voice`  | `@twoboots/sidekick-voice`      | Optional Deepgram Flux STT/TTS composable (`useSidekickVoice`) and browser PCM16 capture/playback adapters.  |
+| `apps/playground` | `@twoboots/sidekick-playground` | Vue 3 + Vite Task Board demo with a deterministic mock SSE agent and voice simulator.                        |
+| `docs`            | `@twoboots/sidekick-docs`       | VitePress docs site and Vitest-verified code snippets.                                                       |
 
 ```mermaid
 flowchart LR
@@ -28,18 +28,18 @@ flowchart LR
   Playground --> Core
 ```
 
-## Shared Tool Schema Security Boundary
+## Tool Schema Security Boundary
 
-Sidekick never trusts the browser to supply raw tool definitions or JSON Schemas at runtime:
+The backend never accepts raw tool definitions or JSON Schemas from the browser:
 
-1. **Shared Catalog (`defineSidekickTools`)**: Both the host frontend and backend import the same `SidekickToolCatalog`.
-2. **Active Tool Name Intersection**: On each `POST /stream` turn, `useSidekickClient` sends only `activeTools: string[]` (the names of tools currently mounted in the Vue tree).
-3. **Server-Side Serialization**: The backend intersects `activeTools` against the canonical catalog with `catalog.selectActive(req.activeTools)` and `catalog.toJSONSchemas(req.activeTools)`. Prototype keys (`__proto__`, `constructor`, `prototype`) and unknown names are silently dropped.
-4. **Runtime Validation**: Both server and client (`invokeTool`) validate tool arguments against the Zod 4 schema before execution.
+1. **Shared catalog**: Frontend and backend import the same `defineSidekickTools` catalog.
+2. **Name-only advertisement**: On `POST /stream`, `useSidekickClient` sends `activeTools: string[]` (currently mounted tool names only).
+3. **Server-side intersection**: The backend calls `catalog.selectActive(req.activeTools)` and `catalog.toJSONSchemas(req.activeTools)`. Unknown names and prototype keys (`__proto__`, `constructor`, `prototype`) are dropped.
+4. **Dual validation**: Server and browser (`invokeTool`) both run Zod 4 `safeParse` before executing tool arguments.
 
-## Unified SSE Turn Sequence
+## Unified SSE Turn Flow
 
-Both Short Commands (`mode: 'command'`) and Conversations (`mode: 'conversation'`) share one Server-Sent Events stream validated against `SidekickEventSchema`:
+Short Commands (`mode: 'command'`) and Conversations (`mode: 'conversation'`) run over one SSE stream validated by `SidekickEventSchema`:
 
 ```mermaid
 sequenceDiagram

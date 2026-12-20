@@ -1,10 +1,10 @@
-# Tools & WebMCP Mirroring
+# Tools & WebMCP
 
-Client-side UI tools let the AI sidekick drive application state directly—such as filtering a task board, switching tabs, or opening a detail drawer—while enforcing strict Zod 4 validation and Vue component lifecycle scoping.
+Client tools let the agent trigger live UI actions (filtering a board, switching views, focusing a card) with Zod 4 runtime validation and Vue scope cleanup.
 
-## Defining a Tool Catalog
+## Define a Tool Catalog
 
-Use `defineSidekickTools` in `@twoboots/sidekick-core` to declare every tool with its `description`, `scope`, `tier`, and `input` Zod 4 schema:
+Declare tools once in `@twoboots/sidekick-core` with `description`, `scope`, `tier`, and a Zod 4 `input` schema:
 
 ```ts
 import { defineSidekickTools } from '@twoboots/sidekick-core';
@@ -30,46 +30,45 @@ export const boardTools = defineSidekickTools({
 });
 ```
 
-- `defineSidekickTools` freezes the definition map and rejects empty or prototype-polluting names (`__proto__`, `constructor`, `prototype`).
-- `catalog.toJSONSchemas(activeNames)` uses Zod 4's native `z.toJSONSchema()` to emit LLM-ready parameter schemas.
+- `defineSidekickTools` freezes the definition map and throws on empty or prototype-polluting names (`__proto__`, `constructor`, `prototype`).
+- `catalog.toJSONSchemas(activeNames)` calls Zod 4's `z.toJSONSchema()` to emit LLM parameter schemas.
 - `catalog.validateArgs(name, rawArgs)` returns `{ ok: true, data }` or `{ ok: false, error }`.
 
 ## `app` vs `view` Scopes
 
-- **`app` scope**: Registered in your root shell or layout component (e.g. navigation, theme, global search) and remains active for the entire session.
-- **`view` scope**: Registered inside route views or feature panels (e.g. `filterTasks`, `selectTask`) so tools automatically appear when the user enters a view and vanish when they leave.
+- **`app`**: Mounted in the root layout (navigation, global search, theme). Stays active for the full session.
+- **`view`**: Mounted in a route view or panel (`filterTasks`, `selectTask`). Registers on mount and unregisters on unmount.
 
-## Identity-Checked `onScopeDispose` Remount Safety
+## Remount Race Safety (`onScopeDispose`)
 
-When a component remounts rapidly (for example, during Vue `<Suspense>`, `v-if` toggles, or route transitions), an older instance's unmount cleanup could accidentally delete a newly mounted instance's registration for the same tool name.
+During route transitions, `<Suspense>`, or `v-if` toggles, a new component instance can mount before the old instance unmounts. Naive `map.delete(name)` on unmount would wipe the new handler.
 
-`SidekickInstance.registerTool` solves this with unique per-registration `symbol` ownership tokens:
+`SidekickInstance.registerTool` prevents this with per-registration `symbol` ownership tokens:
 
-1. `registerTool` stores `{ definition, handler, token: Symbol(name) }` in a `shallowRef` map.
-2. When `useSidekickTool` runs inside an active Vue effect scope, it attaches `onScopeDispose(cleanup)`.
-3. On disposal, `cleanup` checks `current?.token !== token` before deleting the entry—so an older scope never removes a newer mount's handler.
+1. `registerTool` writes `{ definition, handler, token: Symbol(name) }` into a `shallowRef` map.
+2. `useSidekickTool` attaches cleanup to `onScopeDispose`.
+3. Cleanup checks `current?.token !== token` before deleting. An unmounting scope cannot remove a newer mount's handler.
 
 ```ts
 import { useSidekickTool } from '@twoboots/sidekick-vue';
 import { boardTools } from './tools';
 
-// Automatically registered on mount and identity-safely removed on scope dispose
 useSidekickTool(boardTools.tools.selectTask, async ({ taskId }) => {
   await focusTaskCard(taskId);
   return { focused: taskId };
 });
 ```
 
-## Progressive WebMCP Mirroring
+## WebMCP Mirroring
 
-`useSidekickTool` progressively mirrors tools to browser WebMCP (`mirrorWebMCP !== false` by default) via `mirrorToolToWebMCP`:
+`useSidekickTool` mirrors tools to WebMCP by default (`mirrorWebMCP !== false`) via `mirrorToolToWebMCP`:
 
-- **Custom Adapter (`webMCPAdapter`)**: Pass VueUse's `useWebMCP` (from optional peer dependency `@vueuse/core`) or a custom `WebMCPAdapter` to `createSidekick({ webMCPAdapter })` or `useSidekickTool(..., { webMCPAdapter })`.
-- **Native Browser Fallback**: When no custom adapter is supplied, `mirrorToolToWebMCP` checks for `document.modelContext?.registerTool` and registers the tool with an `AbortController` signal and `WeakMap`-tracked ownership token.
-- **SSR & Unsupported Environments**: Outside browsers or when neither an adapter nor `document.modelContext` exists, `mirrorToolToWebMCP` returns `{ isSupported: false, dispose: () => {} }` cleanly with zero side effects.
+- **Custom adapter (`webMCPAdapter`)**: Pass VueUse's `useWebMCP` (from optional peer dependency `@vueuse/core`) or a custom `WebMCPAdapter` to `createSidekick({ webMCPAdapter })` or `useSidekickTool(..., { webMCPAdapter })`.
+- **Native fallback**: If no adapter is passed, `mirrorToolToWebMCP` checks `document.modelContext?.registerTool` and registers the tool with an `AbortController` signal and `WeakMap`-tracked ownership token.
+- **SSR / unsupported browsers**: When `document` or `document.modelContext` is missing and no adapter is configured, `mirrorToolToWebMCP` returns `{ isSupported: false, dispose: () => {} }` as a no-op.
 
 Each mirrored registration includes:
 
-- `name`, `description`, and `inputSchema` (generated via `z.toJSONSchema`)
+- `name`, `description`, and `inputSchema` (from `z.toJSONSchema`)
 - `annotations: { readOnlyHint: definition.tier === 'read' }`
-- `execute(rawInput)` wrapped with `definition.input.safeParse(rawInput)` before invoking your handler.
+- `execute(rawInput)` guarded by `definition.input.safeParse(rawInput)` before calling your handler.
