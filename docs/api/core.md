@@ -6,7 +6,7 @@ Pure TypeScript + Zod 4 tool contracts, A2UI v1.0 schemas, RFC 6901 JSON Pointer
 
 | Export                  | Type           | Value                        |
 | :---------------------- | :------------- | :--------------------------- |
-| `SIDEKICK_CORE_VERSION` | `const string` | Package version (`'0.1.0'`). |
+| `SIDEKICK_CORE_VERSION` | `const string` | Package version (`'0.2.0'`). |
 
 ## Modes, Scopes & Approval Tiers
 

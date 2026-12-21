@@ -27,8 +27,8 @@ import {
 
 describe('@twoboots/sidekick-voice barrel exports', () => {
   it('exports the package version, helpers, adapters, and composable', () => {
-    expect(SIDEKICK_VOICE_VERSION).toBe('0.1.0');
-    expect(SIDEKICK_CORE_VERSION).toBe('0.1.0');
+    expect(SIDEKICK_VOICE_VERSION).toBe('0.2.0');
+    expect(SIDEKICK_CORE_VERSION).toBe('0.2.0');
     expect(typeof buildDeepgramFluxUrl).toBe('function');
     expect(typeof buildDeepgramSubprotocols).toBe('function');
     expect(typeof createForceEndTurnMessage).toBe('function');
