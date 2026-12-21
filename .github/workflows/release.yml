@@ -1,0 +1,57 @@
+name: Release Package Tarballs
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Check formatting
+        run: npm run format:check
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Run tests with coverage
+        run: CI=true npm test
+
+      - name: Build packages
+        run: npm run build
+
+      - name: Pack and verify release tarballs
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          node scripts/verify-tarballs.mjs --version="$VERSION" --out-dir=release-tarballs --smoke-install
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          gh release create "$GITHUB_REF_NAME" \
+            "release-tarballs/twoboots-sidekick-core-${VERSION}.tgz" \
+            "release-tarballs/twoboots-sidekick-vue-${VERSION}.tgz" \
+            "release-tarballs/twoboots-sidekick-voice-${VERSION}.tgz" \
+            --title "$GITHUB_REF_NAME" \
+            --generate-notes
