@@ -570,4 +570,289 @@ describe('useSidekickClient', () => {
     expect(toolResults[1].activeTools).toContain('toolB');
     expect(toolResults[1].activeTools).not.toContain('toolC');
   });
+
+  it('continues a turn on a text/event-stream response from POST /tool-result', async () => {
+    const sidekick = createSidekick();
+    const readSpy = vi.fn().mockReturnValue(['task-9']);
+    sidekick.registerTool(clientTools.tools.readSelection, readSpy);
+    const onInvalidate = vi.fn();
+
+    const mockFetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      const body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
+
+      if (url === '/stream') {
+        return new Response(
+          createSSEStream([
+            { type: 'turn_start', turnId: String(body.turnId), mode: 'command' },
+            {
+              type: 'client_tool',
+              turnId: String(body.turnId),
+              callId: 'call-handoff-1',
+              toolName: 'readSelection',
+              args: {},
+              expectResult: true,
+            },
+          ]),
+          { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
+        );
+      }
+
+      if (url === '/tool-result') {
+        expect(body).toMatchObject({
+          turnId: 'turn-cont-1',
+          callId: 'call-handoff-1',
+          result: ['task-9'],
+          activeTools: ['readSelection'],
+        });
+        return new Response(
+          createSSEStream([
+            {
+              type: 'spoken',
+              turnId: 'turn-cont-1',
+              delta: 'Found 1 selected task.',
+              final: true,
+            },
+            {
+              type: 'invalidate',
+              turnId: 'turn-cont-1',
+              keys: ['selection'],
+            },
+            {
+              type: 'turn_end',
+              turnId: 'turn-cont-1',
+              finishReason: 'stop',
+            },
+          ]),
+          { status: 200, headers: { 'Content-Type': 'text/event-stream; charset=utf-8' } },
+        );
+      }
+
+      return new Response('Not Found', { status: 404 });
+    });
+
+    const client = useSidekickClient({
+      sidekick,
+      fetch: mockFetch as typeof globalThis.fetch,
+      onInvalidate,
+    });
+
+    await client.sendCommand('What is selected?', { turnId: 'turn-cont-1' });
+
+    expect(readSpy).toHaveBeenCalledTimes(1);
+    expect(onInvalidate).toHaveBeenCalledWith(['selection']);
+    expect(client.status.value).toBe('idle');
+    expect(client.lastCommand.value).toMatchObject({
+      turnId: 'turn-cont-1',
+      text: 'Found 1 selected task.',
+      final: true,
+      finishReason: 'stop',
+    });
+  });
+
+  it('chains two client_tool calls across sequential tool-result continuation streams in one turn', async () => {
+    const sidekick = createSidekick();
+    const executionOrder: string[] = [];
+    sidekick.registerTool(clientTools.tools.readSelection, () => {
+      executionOrder.push('readSelection');
+      return ['task-1'];
+    });
+    sidekick.registerTool(clientTools.tools.filterBoard, ({ status }) => {
+      executionOrder.push(`filterBoard:${status}`);
+      return { filtered: status };
+    });
+
+    const mockFetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      const body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
+
+      if (url === '/stream') {
+        return new Response(
+          createSSEStream([
+            {
+              type: 'turn_start',
+              turnId: 'turn-chain-1',
+              sessionId: 'sess-chain',
+              mode: 'conversation',
+            },
+            {
+              type: 'client_tool',
+              turnId: 'turn-chain-1',
+              callId: 'call-a',
+              toolName: 'readSelection',
+              args: {},
+              expectResult: true,
+            },
+          ]),
+          { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
+        );
+      }
+
+      if (url === '/tool-result' && body.callId === 'call-a') {
+        return new Response(
+          createSSEStream([
+            {
+              type: 'client_tool',
+              turnId: 'turn-chain-1',
+              callId: 'call-b',
+              toolName: 'filterBoard',
+              args: { status: 'done' },
+              expectResult: true,
+            },
+          ]),
+          { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
+        );
+      }
+
+      if (url === '/tool-result' && body.callId === 'call-b') {
+        return new Response(
+          createSSEStream([
+            {
+              type: 'spoken',
+              turnId: 'turn-chain-1',
+              delta: 'Read selection and filtered done.',
+              final: true,
+            },
+            {
+              type: 'turn_end',
+              turnId: 'turn-chain-1',
+              finishReason: 'stop',
+            },
+          ]),
+          { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
+        );
+      }
+
+      return new Response('Unexpected', { status: 404 });
+    });
+
+    const client = useSidekickClient({
+      sidekick,
+      fetch: mockFetch as typeof globalThis.fetch,
+    });
+
+    await client.sendMessage('Inspect and filter', { turnId: 'turn-chain-1' });
+
+    expect(executionOrder).toEqual(['readSelection', 'filterBoard:done']);
+    expect(client.turns.value).toHaveLength(1);
+    expect(client.turns.value[0]).toMatchObject({
+      turnId: 'turn-chain-1',
+      text: 'Read selection and filtered done.',
+      final: true,
+      finishReason: 'stop',
+    });
+  });
+
+  it('aborts an in-flight tool-result continuation on cancel() and marks the turn cancelled', async () => {
+    const sidekick = createSidekick();
+    sidekick.registerTool(clientTools.tools.readSelection, () => ['task-1']);
+
+    let continuationSignal: AbortSignal | null | undefined;
+    let notifyToolResultStarted!: () => void;
+    const toolResultStarted = new Promise<void>((resolve) => {
+      notifyToolResultStarted = resolve;
+    });
+
+    const mockFetch = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url === '/stream') {
+        return Promise.resolve(
+          new Response(
+            createSSEStream([
+              { type: 'turn_start', turnId: 'turn-cancel-cont', mode: 'command' },
+              {
+                type: 'client_tool',
+                turnId: 'turn-cancel-cont',
+                callId: 'call-hang',
+                toolName: 'readSelection',
+                args: {},
+                expectResult: true,
+              },
+            ]),
+            { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
+          ),
+        );
+      }
+
+      if (url === '/tool-result') {
+        continuationSignal = init?.signal;
+        notifyToolResultStarted();
+        return new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => {
+            const abortErr = new Error('Aborted');
+            abortErr.name = 'AbortError';
+            reject(abortErr);
+          });
+        });
+      }
+
+      return Promise.resolve(new Response('Not Found', { status: 404 }));
+    });
+
+    const client = useSidekickClient({
+      sidekick,
+      fetch: mockFetch as typeof globalThis.fetch,
+    });
+
+    const pending = client.sendCommand('Cancel continuation', { turnId: 'turn-cancel-cont' });
+    await toolResultStarted;
+
+    expect(continuationSignal?.aborted).toBe(false);
+    client.cancel();
+    await pending;
+
+    expect(continuationSignal?.aborted).toBe(true);
+    expect(client.status.value).toBe('idle');
+    expect(client.lastCommand.value).toMatchObject({
+      turnId: 'turn-cancel-cont',
+      finishReason: 'cancelled',
+      final: true,
+    });
+  });
+
+  it('preserves held-open /stream behaviour when POST /tool-result returns 204 No Content', async () => {
+    const sidekick = createSidekick();
+    sidekick.registerTool(clientTools.tools.readSelection, () => ['task-1']);
+
+    const mockFetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url === '/stream') {
+        return new Response(
+          createSSEStream([
+            { type: 'turn_start', turnId: 'turn-204', mode: 'command' },
+            {
+              type: 'client_tool',
+              turnId: 'turn-204',
+              callId: 'call-204',
+              toolName: 'readSelection',
+              args: {},
+              expectResult: true,
+            },
+            { type: 'spoken', turnId: 'turn-204', delta: 'Held open reply.', final: true },
+            { type: 'turn_end', turnId: 'turn-204', finishReason: 'stop' },
+          ]),
+          { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
+        );
+      }
+      if (url === '/tool-result') {
+        return new Response(null, { status: 204 });
+      }
+      return new Response('Not Found', { status: 404 });
+    });
+
+    const client = useSidekickClient({
+      sidekick,
+      fetch: mockFetch as typeof globalThis.fetch,
+    });
+
+    await client.sendCommand('Held open', { turnId: 'turn-204' });
+
+    expect(client.status.value).toBe('idle');
+    expect(client.lastCommand.value).toMatchObject({
+      turnId: 'turn-204',
+      text: 'Held open reply.',
+      final: true,
+      finishReason: 'stop',
+    });
+  });
 });
