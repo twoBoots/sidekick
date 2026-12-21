@@ -45,7 +45,7 @@ All active, planned, and completed Cooper RFCs and implementation tracks are reg
   - Link: [.cooper/active/tool-result-active-tools/index.md](./active/tool-result-active-tools/index.md)
   - Scope: Optional `activeTools` on `SidekickToolResultRequestSchema`, `nextTick()`-delayed `activeTools` snapshot in `useSidekickClient`, mid-turn mount demo in `apps/playground`, and navigation note in docs (Issue #10).
 
-- [ ] **Track: Continue a Turn on the Tool-Result Response Stream** (`tool-result-stream-continuation`)
-  - Worktree: `.worktrees/tool-result-stream-continuation`
+- [x] **Track: Continue a Turn on the Tool-Result Response Stream** (`tool-result-stream-continuation`)
+  - Worktree: Teardown complete
   - Link: [.cooper/active/tool-result-stream-continuation/index.md](./active/tool-result-stream-continuation/index.md)
   - Scope: Consume `text/event-stream` responses from `POST /tool-result` in `useSidekickClient` (with chaining and unified cancellation), preserve `204`/JSON held-open behaviour, and document both server models (Issue #15).
