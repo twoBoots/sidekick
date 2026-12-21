@@ -95,13 +95,13 @@ Supporting enums: `SidekickActionRequiredTierSchema` / `SidekickActionRequiredTi
 
 ### Request & Response Envelopes
 
-| Schema                            | Type                        | Endpoint            | Shape                                                       |
-| :-------------------------------- | :-------------------------- | :------------------ | :---------------------------------------------------------- |
-| `SidekickStreamRequestSchema`     | `SidekickStreamRequest`     | `POST /stream`      | `{ mode, sessionId?, turnId, input, activeTools, context }` |
-| `SidekickActionRequestSchema`     | `SidekickActionRequest`     | `POST /action`      | `{ actionId, confirmed, confirmationInput?, sessionId? }`   |
-| `SidekickActionStatusSchema`      | `SidekickActionStatus`      | -                   | `'completed' \| 'rejected' \| 'failed'`                     |
-| `SidekickActionResponseSchema`    | `SidekickActionResponse`    | `POST /action`      | `{ actionId, status, message?, result?, invalidate? }`      |
-| `SidekickToolResultRequestSchema` | `SidekickToolResultRequest` | `POST /tool-result` | `{ turnId, callId, sessionId?, result?, error? }`           |
+| Schema                            | Type                        | Endpoint            | Shape                                                           |
+| :-------------------------------- | :-------------------------- | :------------------ | :-------------------------------------------------------------- |
+| `SidekickStreamRequestSchema`     | `SidekickStreamRequest`     | `POST /stream`      | `{ mode, sessionId?, turnId, input, activeTools, context }`     |
+| `SidekickActionRequestSchema`     | `SidekickActionRequest`     | `POST /action`      | `{ actionId, confirmed, confirmationInput?, sessionId? }`       |
+| `SidekickActionStatusSchema`      | `SidekickActionStatus`      | -                   | `'completed' \| 'rejected' \| 'failed'`                         |
+| `SidekickActionResponseSchema`    | `SidekickActionResponse`    | `POST /action`      | `{ actionId, status, message?, result?, invalidate? }`          |
+| `SidekickToolResultRequestSchema` | `SidekickToolResultRequest` | `POST /tool-result` | `{ turnId, callId, sessionId?, result?, error?, activeTools? }` |
 
 ## Incremental SSE Parser
 

@@ -285,10 +285,73 @@ describe('mockAgent (createMockSidekickFetch)', () => {
         turnId: 'turn-1',
         callId: 'call-1',
         result: { ok: true },
+        activeTools: ['navigateToView', 'highlightMetric'],
       }),
     });
 
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ ok: true });
+  });
+
+  it('continues an open SSE turn after POST /tool-result reports a newly mounted tool', async () => {
+    const store = createWorkspaceStore();
+    const mockFetch = createMockSidekickFetch(store);
+
+    const res = await mockFetch('/stream', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        mode: 'command',
+        turnId: 'turn-inspect-1',
+        input: 'inspect done',
+        activeTools: ['navigateToView', 'filterTasks', 'createTask'],
+        context: {},
+      }),
+    });
+
+    expect(res.status).toBe(200);
+    expect(res.body).not.toBeNull();
+
+    const received: SidekickEvent[] = [];
+    for await (const frame of parseSSEStream(res.body!)) {
+      if (!frame.ok) {
+        continue;
+      }
+      received.push(frame.event);
+      if (
+        frame.event.type === 'client_tool' &&
+        frame.event.toolName === 'navigateToView' &&
+        frame.event.expectResult === true
+      ) {
+        const postRes = await mockFetch('/tool-result', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            turnId: frame.event.turnId,
+            callId: frame.event.callId,
+            result: { activeView: 'analytics' },
+            activeTools: ['navigateToView', 'highlightMetric'],
+          }),
+        });
+        expect(postRes.status).toBe(200);
+      }
+    }
+
+    const toolCalls = received.filter((event) => event.type === 'client_tool');
+    expect(toolCalls).toHaveLength(2);
+    expect(toolCalls[0]).toMatchObject({
+      toolName: 'navigateToView',
+      args: { view: 'analytics' },
+      expectResult: true,
+    });
+    expect(toolCalls[1]).toMatchObject({
+      toolName: 'highlightMetric',
+      args: { metric: 'done' },
+    });
+    expect(received.at(-1)).toEqual({
+      type: 'turn_end',
+      turnId: 'turn-inspect-1',
+      finishReason: 'stop',
+    });
   });
 });

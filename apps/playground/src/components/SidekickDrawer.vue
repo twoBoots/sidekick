@@ -120,7 +120,7 @@ function updateConfirmationInput(actionId: string, value: string): void {
           v-model="commandInput"
           type="text"
           class="prompt-input"
-          placeholder="Try: filter done, analytics, archive, reset"
+          placeholder="Try: filter done, inspect done, analytics, archive, reset"
           aria-label="Short command"
         />
         <button type="submit" class="submit-btn">Run</button>

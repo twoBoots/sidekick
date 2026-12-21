@@ -201,6 +201,7 @@ export const SidekickToolResultRequestSchema = z.object({
   sessionId: z.string().min(1).optional(),
   result: z.unknown().optional(),
   error: z.string().min(1).optional(),
+  activeTools: z.array(z.string()).optional(),
 });
 
 /**

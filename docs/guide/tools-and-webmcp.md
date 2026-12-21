@@ -59,6 +59,12 @@ useSidekickTool(boardTools.tools.selectTask, async ({ taskId }) => {
 });
 ```
 
+## Mid-Turn Tool Mounting
+
+When a `client_tool` event sets `expectResult: true`, `useSidekickClient` waits for your handler to resolve, awaits Vue's `nextTick()`, and then posts `activeTools` alongside the tool result to `POST /tool-result`. Any view-scoped tools mounted or unmounted by that render are reported back to the host server immediately, so the model can invoke newly mounted tools in the same turn.
+
+If a tool handler triggers async navigation (such as `router.push(...)`), resolve the handler only after the target view has mounted. Otherwise `nextTick()` runs before the new route component registers its tools.
+
 ## WebMCP Mirroring
 
 `useSidekickTool` mirrors tools to WebMCP by default (`mirrorWebMCP !== false`) via `mirrorToolToWebMCP`:

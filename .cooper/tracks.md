@@ -39,3 +39,8 @@ All active, planned, and completed Cooper RFCs and implementation tracks are reg
   - Worktree: Teardown complete
   - Link: [.cooper/active/flux-tts/index.md](./active/flux-tts/index.md)
   - Scope: Deepgram `speak.v2` direct WebSocket + optional `audioSource` TTS adapter in `@twoboots/sidekick-voice`, sentence-by-sentence streaming from `spoken` deltas, per-turn voice switching (`flux-ross-en` / `flux-sharon-en`), barge-in cancellation, docs, and playground voice toggle.
+
+- [ ] **Track: Report Mounted Tools With Client Tool Results** (`tool-result-active-tools`)
+  - Worktree: `.worktrees/tool-result-active-tools`
+  - Link: [.cooper/active/tool-result-active-tools/index.md](./active/tool-result-active-tools/index.md)
+  - Scope: Optional `activeTools` on `SidekickToolResultRequestSchema`, `nextTick()`-delayed `activeTools` snapshot in `useSidekickClient`, mid-turn mount demo in `apps/playground`, and navigation note in docs (Issue #10).

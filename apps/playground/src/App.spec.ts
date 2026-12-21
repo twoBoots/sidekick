@@ -119,4 +119,20 @@ describe('App.vue (Sidekick Playground)', () => {
       expect(panel.textContent).toMatch(/1 \/ [1-9]/);
     });
   });
+
+  it('demonstrates a mid-turn mount: "inspect done" navigates to Analytics and calls highlightMetric in the same turn', async () => {
+    const { getByLabelText, getByTestId } = render(App);
+
+    expect(getByTestId('active-tools-list').textContent).not.toContain('highlightMetric');
+
+    const commandInput = getByLabelText('Short command');
+    await fireEvent.update(commandInput, 'inspect done');
+    await fireEvent.submit(getByTestId('command-form'));
+
+    await waitFor(() => {
+      expect(getByTestId('analytics-view')).toBeTruthy();
+      expect(getByTestId('active-tools-list').textContent).toContain('highlightMetric');
+      expect(getByTestId('metric-done').getAttribute('data-highlighted')).toBe('true');
+    });
+  });
 });

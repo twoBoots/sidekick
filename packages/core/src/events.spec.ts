@@ -167,6 +167,15 @@ describe('Sidekick request/response envelopes', () => {
       result: { applied: true },
     });
     expect(okResult.result).toEqual({ applied: true });
+    expect(okResult.activeTools).toBeUndefined();
+
+    const withActiveTools = SidekickToolResultRequestSchema.parse({
+      turnId: 'turn-1',
+      callId: 'call-2',
+      result: { view: 'analytics' },
+      activeTools: ['navigateToView', 'highlightMetric'],
+    });
+    expect(withActiveTools.activeTools).toEqual(['navigateToView', 'highlightMetric']);
 
     const errorResult = SidekickToolResultRequestSchema.parse({
       turnId: 'turn-1',
@@ -174,6 +183,14 @@ describe('Sidekick request/response envelopes', () => {
       error: 'Board is read-only',
     });
     expect(errorResult.error).toBe('Board is read-only');
+
+    expect(
+      SidekickToolResultRequestSchema.safeParse({
+        turnId: 'turn-1',
+        callId: 'call-3',
+        activeTools: [123],
+      }).success,
+    ).toBe(false);
 
     expect(
       SidekickToolResultRequestSchema.safeParse({

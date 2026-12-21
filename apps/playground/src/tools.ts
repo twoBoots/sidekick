@@ -43,4 +43,12 @@ export const workspaceTools = defineSidekickTools({
     tier: 'explicit',
     input: z.object({}),
   },
+  highlightMetric: {
+    description: 'Highlight a specific task metric card on the analytics view.',
+    scope: 'view',
+    tier: 'read',
+    input: z.object({
+      metric: z.enum(['total', 'todo', 'in_progress', 'done']),
+    }),
+  },
 });
