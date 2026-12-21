@@ -1,7 +1,10 @@
 import { effectScope } from 'vue';
 import { describe, expect, it, vi } from 'vitest';
+import { createDeepgramFluxTts } from './tts.js';
 import { useSidekickVoice } from './useSidekickVoice.js';
 import type {
+  DeepgramFluxTtsController,
+  DeepgramFluxTtsOptions,
   SidekickVoiceAudioCapture,
   SidekickVoiceAudioPlayback,
   SidekickVoiceToken,
@@ -43,6 +46,7 @@ function createVoiceTestHarness(options?: {
   ) => Promise<void> | void;
   onBargeIn?: () => void;
   onError?: (error: Error) => void;
+  tts?: DeepgramFluxTtsOptions | DeepgramFluxTtsController;
 }) {
   const sockets: Array<{ url: string; protocols: string[]; socket: MockSocket }> = [];
 
@@ -67,6 +71,14 @@ function createVoiceTestHarness(options?: {
         this.onopen?.({});
       },
       triggerMessage(payload: unknown) {
+        if (
+          payload instanceof ArrayBuffer ||
+          ArrayBuffer.isView(payload) ||
+          (typeof Blob !== 'undefined' && payload instanceof Blob)
+        ) {
+          this.onmessage?.({ data: payload });
+          return;
+        }
         this.onmessage?.({
           data: typeof payload === 'string' ? payload : JSON.stringify(payload),
         });
@@ -119,6 +131,7 @@ function createVoiceTestHarness(options?: {
     wsFactory,
     audioCapture,
     audioPlayback,
+    tts: options?.tts,
   });
 
   return {
@@ -546,5 +559,150 @@ describe('useSidekickVoice', () => {
     await harness.voice.speak(createFailingTtsStream());
     expect(harness.voice.state.value).toBe('error');
     expect(harness.voice.lastError.value?.message).toBe('TTS stream broke');
+  });
+
+  it('integrates Flux TTS pushSpokenDelta, flushSpoken, and setTtsModel', async () => {
+    const harness = createVoiceTestHarness({
+      tts: { model: 'flux-ross-en', speed: 1.05, expressivity: 1 },
+    });
+
+    const startPromise = harness.voice.start('live');
+    await vi.waitFor(() => expect(harness.sockets).toHaveLength(1));
+    harness.sockets[0]!.socket.triggerOpen();
+    await startPromise;
+
+    // Stream deltas sentence-by-sentence before final:true
+    const deltaPromise = harness.voice.pushSpokenDelta('First sentence. Second');
+    await vi.waitFor(() => expect(harness.sockets).toHaveLength(2));
+
+    const ttsEntry1 = harness.sockets[1]!;
+    expect(new URL(ttsEntry1.url).pathname).toBe('/v2/speak');
+    expect(new URL(ttsEntry1.url).searchParams.get('model')).toBe('flux-ross-en');
+    expect(ttsEntry1.protocols).toEqual(['token', 'ephemeral-jwt-123']);
+    expect(harness.voice.state.value).toBe('speaking');
+
+    ttsEntry1.socket.triggerOpen();
+    await vi.waitFor(() => expect(ttsEntry1.socket.sentMessages).toHaveLength(2));
+    ttsEntry1.socket.triggerMessage(new ArrayBuffer(12));
+    ttsEntry1.socket.triggerMessage({ type: 'Flushed' });
+    await deltaPromise;
+
+    expect(harness.audioPlayback.enqueuedChunks).toHaveLength(1);
+    expect(harness.voice.state.value).toBe('listening');
+
+    // Switch voice model between turns and flush remaining buffered sentence
+    harness.voice.setTtsModel('flux-sharon-en');
+    expect(ttsEntry1.socket.closeCalls).toHaveLength(1);
+
+    const flushPromise = harness.voice.flushSpoken();
+    await vi.waitFor(() => expect(harness.sockets).toHaveLength(3));
+    const ttsEntry2 = harness.sockets[2]!;
+    expect(new URL(ttsEntry2.url).searchParams.get('model')).toBe('flux-sharon-en');
+    ttsEntry2.socket.triggerOpen();
+    await vi.waitFor(() => expect(ttsEntry2.socket.sentMessages).toHaveLength(2));
+    expect(ttsEntry2.socket.sentMessages[0]).toBe('{"type":"Speak","text":"Second"}');
+    ttsEntry2.socket.triggerMessage(new ArrayBuffer(8));
+    ttsEntry2.socket.triggerMessage({ type: 'Flushed' });
+    await flushPromise;
+
+    expect(harness.audioPlayback.enqueuedChunks).toHaveLength(2);
+    expect(harness.voice.state.value).toBe('listening');
+  });
+
+  it('cancels active TTS on StartOfTurn, TurnResumed, start(ptt), stop, and reset', async () => {
+    const onBargeIn = vi.fn();
+    const harness = createVoiceTestHarness({
+      onBargeIn,
+      tts: { model: 'flux-ross-en' },
+    });
+
+    const startLive = harness.voice.start('live');
+    await vi.waitFor(() => expect(harness.sockets).toHaveLength(1));
+    const sttSocket = harness.sockets[0]!.socket;
+    sttSocket.triggerOpen();
+    await startLive;
+
+    const speak1 = harness.voice.pushSpokenDelta('Speaking sentence one. Sentence two.');
+    await vi.waitFor(() => expect(harness.sockets).toHaveLength(2));
+    const ttsSocket = harness.sockets[1]!.socket;
+    ttsSocket.triggerOpen();
+    await vi.waitFor(() => expect(ttsSocket.sentMessages).toHaveLength(2));
+
+    harness.audioPlayback.flush.mockClear();
+
+    // StartOfTurn barge-in in live mode cancels TTS and fires onBargeIn
+    sttSocket.triggerMessage({
+      type: 'TurnInfo',
+      event: 'StartOfTurn',
+      transcript: 'stop talking',
+      turn_index: 1,
+    });
+
+    await speak1;
+    expect(harness.audioPlayback.flush).toHaveBeenCalledTimes(1);
+    expect(ttsSocket.sentMessages).toContain('{"type":"Interrupt"}');
+    expect(onBargeIn).toHaveBeenCalledTimes(1);
+    expect(harness.voice.state.value).toBe('listening');
+
+    // Speculative TurnResumed cancels TTS started during EagerEndOfTurn
+    sttSocket.triggerMessage({
+      type: 'TurnInfo',
+      event: 'EagerEndOfTurn',
+      transcript: 'show',
+      turn_index: 2,
+    });
+    const speak2 = harness.voice.pushSpokenDelta('Speculative reply.', { final: true });
+    await vi.waitFor(() => expect(ttsSocket.sentMessages.length).toBeGreaterThanOrEqual(5));
+
+    sttSocket.triggerMessage({
+      type: 'TurnInfo',
+      event: 'TurnResumed',
+      transcript: 'show all tasks',
+      turn_index: 2,
+    });
+    await speak2;
+    expect(harness.voice.state.value).toBe('listening');
+
+    // start('ptt') cancels any active TTS immediately
+    const speak3 = harness.voice.pushSpokenDelta('Reply before PTT.', { final: true });
+    await vi.waitFor(() => expect(harness.voice.state.value).toBe('speaking'));
+    const startPtt = harness.voice.start('ptt');
+    await vi.waitFor(() => expect(harness.sockets).toHaveLength(3));
+    harness.sockets[2]!.socket.triggerOpen();
+    await startPtt;
+    await speak3;
+    expect(harness.voice.mode.value).toBe('ptt');
+
+    // stop() and reset() cancel active TTS cleanly
+    await harness.voice.stop();
+    expect(harness.voice.state.value).toBe('idle');
+
+    // Works with externally supplied DeepgramFluxTtsController too
+    const externalAudioPlayback: SidekickVoiceAudioPlayback = {
+      enqueue: vi.fn(async () => {}),
+      flush: vi.fn(() => {}),
+      close: vi.fn(async () => {}),
+    };
+    let releaseExternal!: () => void;
+    const externalGate = new Promise<void>((resolve) => {
+      releaseExternal = resolve;
+    });
+    const externalTts = createDeepgramFluxTts({
+      audioPlayback: externalAudioPlayback,
+      audioSource: async function* () {
+        yield new ArrayBuffer(4);
+        await externalGate;
+        yield new ArrayBuffer(4);
+      },
+    });
+    const externalHarness = createVoiceTestHarness({ tts: externalTts });
+    const extSpeak = externalHarness.voice.pushSpokenDelta('External voice.', { final: true });
+    await vi.waitFor(() => expect(externalHarness.voice.state.value).toBe('speaking'));
+
+    externalHarness.voice.reset();
+    expect(externalAudioPlayback.flush).toHaveBeenCalledTimes(1);
+    expect(externalHarness.voice.state.value).toBe('idle');
+    releaseExternal();
+    await extSpeak;
   });
 });

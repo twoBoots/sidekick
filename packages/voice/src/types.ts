@@ -128,6 +128,132 @@ export interface BuildDeepgramFluxUrlOptions {
 }
 
 /**
+ * Options accepted by `buildDeepgramTtsUrl`.
+ */
+export interface BuildDeepgramTtsUrlOptions {
+  readonly model?: string;
+  readonly baseUrl?: string;
+  readonly encoding?: string;
+  readonly sampleRate?: number;
+  readonly speed?: number;
+  readonly expressivity?: number;
+}
+
+/**
+ * Discriminated union of parsed Deepgram Flux TTS (`speak.v2`) WebSocket server messages.
+ */
+export type DeepgramTtsServerMessage =
+  | {
+      readonly type: 'SpeechStarted';
+      readonly sequence_id?: number;
+    }
+  | {
+      readonly type: 'SpeechMetadata';
+      readonly model_name?: string;
+      readonly model_uuid?: string;
+      readonly sample_rate?: number;
+      readonly encoding?: string;
+      readonly sequence_id?: number;
+    }
+  | {
+      readonly type: 'Flushed';
+      readonly sequence_id?: number;
+    }
+  | {
+      readonly type: 'Cleared';
+      readonly sequence_id?: number;
+    }
+  | {
+      readonly type: 'Warning';
+      readonly code?: string;
+      readonly description?: string;
+      readonly message?: string;
+      readonly warn_code?: string;
+      readonly warn_msg?: string;
+      readonly sequence_id?: number;
+    }
+  | {
+      readonly type: 'Error';
+      readonly code?: string;
+      readonly description?: string;
+      readonly message?: string;
+      readonly err_code?: string;
+      readonly err_msg?: string;
+      readonly sequence_id?: number;
+    }
+  | {
+      readonly type: 'Unknown';
+      readonly rawType?: string;
+      readonly payload: Record<string, unknown>;
+    };
+
+/**
+ * Incremental sentence splitter buffering streamed `spoken` deltas into complete sentences.
+ */
+export interface DeepgramFluxSentenceSplitter {
+  push(delta: string): string[];
+  flush(): string | null;
+  reset(): void;
+}
+
+/**
+ * Context passed to an optional host-supplied TTS `audioSource` override.
+ */
+export interface DeepgramFluxTtsAudioSourceContext {
+  readonly model: string;
+  readonly speed?: number;
+  readonly expressivity?: number;
+  readonly signal: AbortSignal;
+}
+
+/**
+ * Optional host-supplied TTS audio synthesis source returning PCM16 `ArrayBuffer` chunks.
+ */
+export type DeepgramFluxTtsAudioSource = (
+  sentence: string,
+  context: DeepgramFluxTtsAudioSourceContext,
+) => AsyncIterable<ArrayBuffer> | Promise<AsyncIterable<ArrayBuffer>>;
+
+/**
+ * Configuration options for `createDeepgramFluxTts`.
+ */
+export interface DeepgramFluxTtsOptions {
+  readonly getToken?: () => Promise<SidekickVoiceToken>;
+  readonly model?: string;
+  readonly speed?: number;
+  readonly expressivity?: number;
+  readonly ttsUrl?: string;
+  readonly encoding?: string;
+  readonly sampleRate?: number;
+  readonly wsFactory?: SidekickVoiceWebSocketFactory;
+  readonly audioPlayback?: SidekickVoiceAudioPlayback;
+  readonly audioSource?: DeepgramFluxTtsAudioSource;
+  readonly onSpeakingChange?: (speaking: boolean) => void;
+  readonly onError?: (error: Error) => void;
+}
+
+/**
+ * Per-delta options accepted by `pushDelta` and `pushSpokenDelta`.
+ */
+export interface DeepgramFluxTtsPushOptions {
+  readonly final?: boolean;
+  readonly model?: string;
+}
+
+/**
+ * Controller returned by `createDeepgramFluxTts`.
+ */
+export interface DeepgramFluxTtsController {
+  readonly model: Ref<string>;
+  readonly isSpeaking: Ref<boolean>;
+  setModel(model: string): void;
+  pushDelta(delta: string, options?: DeepgramFluxTtsPushOptions): Promise<void>;
+  flush(): Promise<void>;
+  cancel(): void;
+  close(): Promise<void>;
+}
+
+/**
  * Configuration options for `useSidekickVoice`.
  */
 export interface UseSidekickVoiceOptions {
@@ -148,6 +274,7 @@ export interface UseSidekickVoiceOptions {
   readonly wsFactory?: SidekickVoiceWebSocketFactory;
   readonly audioCapture?: SidekickVoiceAudioCapture;
   readonly audioPlayback?: SidekickVoiceAudioPlayback;
+  readonly tts?: DeepgramFluxTtsOptions | DeepgramFluxTtsController;
 }
 
 /**
@@ -164,6 +291,10 @@ export interface SidekickVoiceController {
   start(mode: SidekickVoiceMode): Promise<void>;
   releasePTT(): void;
   speak(chunks: AsyncIterable<ArrayBuffer> | ArrayBuffer[]): Promise<void>;
+  pushSpokenDelta(delta: string, options?: DeepgramFluxTtsPushOptions): Promise<void>;
+  flushSpoken(): Promise<void>;
+  setTtsModel(model: string): void;
+  cancelTts(): void;
   stop(): Promise<void>;
   reset(): void;
 }

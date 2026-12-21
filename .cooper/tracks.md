@@ -34,3 +34,8 @@ All active, planned, and completed Cooper RFCs and implementation tracks are reg
   - Worktree: Teardown complete
   - Link: [.cooper/active/release-tarballs/index.md](./active/release-tarballs/index.md)
   - Scope: Release workflow on `v*` tags attaching `core`/`vue`/`voice` tarballs, peerDependencies for `zod` and `@twoboots/sidekick-core`, `files: ["dist"]`, MIT `LICENSE`, package READMEs, tarball verification script, and release install docs.
+
+- [ ] **Track: Deepgram Flux TTS Adapter** (`flux-tts`)
+  - Worktree: `.worktrees/flux-tts`
+  - Link: [.cooper/active/flux-tts/index.md](./active/flux-tts/index.md)
+  - Scope: Deepgram `speak.v2` direct WebSocket + optional `audioSource` TTS adapter in `@twoboots/sidekick-voice`, sentence-by-sentence streaming from `spoken` deltas, per-turn voice switching (`flux-ross-en` / `flux-sharon-en`), barge-in cancellation, docs, and playground voice toggle.

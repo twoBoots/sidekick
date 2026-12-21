@@ -4,11 +4,11 @@ A headless-first Vue 3.5+ scaffold and framework for embedding an AI sidekick in
 
 ## Core Capabilities
 
-- **A2UI Declarative Rendering** — Stream structured JSON UI updates (`updateComponents`, `updateDataModel`) rendered strictly through a host-supplied, pre-approved component catalog with zero raw HTML/JS execution.
-- **Client-Side UI Tool Calling + WebMCP Mirroring** — Register component-lifecycle-scoped UI tools via `useSidekickTool` with Zod 4 runtime argument validation, `z.toJSONSchema()` schema generation, identity-checked `onScopeDispose` cleanup, and progressive-enhancement mirroring to VueUse's `useWebMCP` (`document.modelContext`).
-- **Dual Interaction Modes** — Support both ephemeral **Short Commands** (push-to-talk / command bar) and persistent **Long-Lived Conversations** (multi-turn drawer/session) over one unified SSE streaming protocol.
-- **Modular Voice Support (Deepgram Flux)** — Optional direct browser-to-Deepgram WebSockets authenticated with backend-minted ephemeral JWTs (`["token", jwt]` subprotocol), supporting push-to-talk and hands-free live conversations with automatic turn detection and barge-in.
-- **Deterministic 3-Tier Safety & Approval Flow** — Enforce `read`, `confirm`, and `explicit` action tiers where confirmation cards execute deterministically via a host `/action` endpoint rather than re-prompting the LLM.
+- **A2UI Declarative Rendering**: Stream structured JSON UI updates (`updateComponents`, `updateDataModel`) rendered strictly through a host-supplied, pre-approved component catalog with zero raw HTML/JS execution.
+- **Client-Side UI Tool Calling + WebMCP Mirroring**: Register component-lifecycle-scoped UI tools via `useSidekickTool` with Zod 4 runtime argument validation, `z.toJSONSchema()` schema generation, identity-checked `onScopeDispose` cleanup, and progressive-enhancement mirroring to VueUse's `useWebMCP` (`document.modelContext`).
+- **Dual Interaction Modes**: Support both ephemeral **Short Commands** (push-to-talk / command bar) and persistent **Long-Lived Conversations** (multi-turn drawer/session) over one unified SSE streaming protocol.
+- **Modular Voice Support (Deepgram Flux)** : Optional direct browser-to-Deepgram WebSockets for STT (`/v2/listen`) and TTS (`wss://api.deepgram.com/v2/speak`) authenticated with backend-minted ephemeral JWTs (`["token", jwt]` subprotocol), supporting push-to-talk, hands-free live conversations, sentence-by-sentence TTS streaming with per-turn voice switching (`flux-ross-en`, `flux-sharon-en`), optional server-side `audioSource` synthesis, and instant barge-in.
+- **Deterministic 3-Tier Safety & Approval Flow**: Enforce `read`, `confirm`, and `explicit` action tiers where confirmation cards execute deterministically via a host `/action` endpoint rather than re-prompting the LLM.
 
 ## Monorepo Layout
 

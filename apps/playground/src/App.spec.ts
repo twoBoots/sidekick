@@ -98,4 +98,25 @@ describe('App.vue (Sidekick Playground)', () => {
       expect(getAllByTestId('task-item')).toHaveLength(4);
     });
   });
+
+  it('toggles Ross/Sharon TTS voices, streams reply, and handles Barge-In', async () => {
+    const { getByRole, getByTestId } = render(App);
+
+    await fireEvent.click(getByRole('button', { name: 'Voice Mode' }));
+    const panel = getByTestId('voice-panel');
+    expect(panel.textContent).toContain('flux-ross-en');
+
+    await fireEvent.click(getByRole('button', { name: 'Sharon (AU Female)' }));
+    expect(panel.textContent).toContain('flux-sharon-en');
+
+    await fireEvent.click(getByRole('button', { name: 'Stream TTS Reply' }));
+    await waitFor(() => {
+      expect(getByTestId('tts-preview').textContent).toContain('Hello from Sharon.');
+    });
+
+    await fireEvent.click(getByRole('button', { name: 'Barge-In' }));
+    await waitFor(() => {
+      expect(panel.textContent).toMatch(/1 \/ [1-9]/);
+    });
+  });
 });

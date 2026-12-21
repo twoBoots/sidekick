@@ -2,8 +2,16 @@ export const SIDEKICK_VOICE_VERSION = '0.1.0';
 
 export type {
   BuildDeepgramFluxUrlOptions,
+  BuildDeepgramTtsUrlOptions,
+  DeepgramFluxSentenceSplitter,
   DeepgramFluxServerMessage,
+  DeepgramFluxTtsAudioSource,
+  DeepgramFluxTtsAudioSourceContext,
+  DeepgramFluxTtsController,
+  DeepgramFluxTtsOptions,
+  DeepgramFluxTtsPushOptions,
   DeepgramFluxTurnEventType,
+  DeepgramTtsServerMessage,
   SidekickVoiceAudioCapture,
   SidekickVoiceAudioPlayback,
   SidekickVoiceController,
@@ -28,6 +36,21 @@ export {
   DEFAULT_LIVE_EOT_THRESHOLD,
   parseFluxMessage,
 } from './flux.js';
+
+export {
+  buildDeepgramTtsUrl,
+  createCloseMessage,
+  createDeepgramFluxTts,
+  createFlushMessage,
+  createInterruptMessage,
+  createSentenceSplitter,
+  createSpeakMessage,
+  DEFAULT_DEEPGRAM_TTS_ENCODING,
+  DEFAULT_DEEPGRAM_TTS_MODEL,
+  DEFAULT_DEEPGRAM_TTS_SAMPLE_RATE,
+  DEFAULT_DEEPGRAM_TTS_URL,
+  parseTtsServerMessage,
+} from './tts.js';
 
 export {
   createBrowserAudioCapture,

@@ -97,3 +97,59 @@ useSidekickHotkey('Alt+Space', {
   },
 });
 ```
+
+## Streaming TTS (`wss://api.deepgram.com/v2/speak`)
+
+Browsers connect directly to `wss://api.deepgram.com/v2/speak` using `['token', jwt]` subprotocol authentication, reusing the same ephemeral JWT endpoint as Flux STT. Incoming `spoken` text deltas split on sentence boundaries and synthesise sentence-by-sentence without waiting for `turn_end`.
+
+- **Voice controls**: Pass `model` (such as `'flux-ross-en'` or `'flux-sharon-en'`), `speed` (`0.5` to `1.5`), and integer `expressivity` (`-2` to `2`).
+- **Per-turn voice switching**: Call `setModel('flux-sharon-en')` (or `voice.setTtsModel('flux-sharon-en')`) between turns so the next utterance opens `/v2/speak` with the updated voice.
+- **Instant barge-in**: `cancel()` (and `StartOfTurn`, `TurnResumed`, `start('ptt')`, `stop()`, or `reset()` in `useSidekickVoice`) flushes `SidekickVoiceAudioPlayback`, sends `{ type: 'Interrupt' }`, discards queued sentences, and aborts active synthesis.
+- **Server-side synthesis override**: If your host synthesises audio on the backend instead of connecting from the browser, pass `audioSource(sentence, { model, speed, expressivity, signal })` returning PCM16 `ArrayBuffer` chunks.
+
+### Example: Standalone Flux TTS with Voice Switching
+
+```ts
+import { createDeepgramFluxTts } from '@twoboots/sidekick-voice';
+
+const tts = createDeepgramFluxTts({
+  getToken: async () => {
+    const res = await fetch('/api/voice/token', { method: 'POST' });
+    return (await res.json()) as { jwt: string; expiresAt?: string };
+  },
+  model: 'flux-ross-en',
+  speed: 1.1,
+  expressivity: 1,
+});
+
+await tts.pushDelta('Workspace status is green. ');
+await tts.pushDelta('All tasks are up to date.', { final: true });
+
+// Switch voice persona for the next turn
+tts.setModel('flux-sharon-en');
+await tts.pushDelta('Ready for your next command.', { final: true });
+```
+
+### Example: Integrated STT + TTS in `useSidekickVoice`
+
+```ts
+const voice = useSidekickVoice({
+  getToken: async () => {
+    const res = await fetch('/api/voice/token', { method: 'POST' });
+    return (await res.json()) as { jwt: string; expiresAt?: string };
+  },
+  tts: {
+    model: 'flux-ross-en',
+    speed: 1.0,
+    expressivity: 0,
+  },
+});
+
+// Feed streamed spoken deltas as they arrive from the agent
+await voice.pushSpokenDelta('First sentence. ');
+await voice.pushSpokenDelta('Second sentence.', { final: true });
+
+// Switch persona or cancel immediately on user action
+voice.setTtsModel('flux-sharon-en');
+voice.cancelTts();
+```
