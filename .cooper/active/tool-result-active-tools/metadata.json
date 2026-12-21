@@ -2,7 +2,7 @@
   "track_id": "tool-result-active-tools",
   "title": "Report mounted tools with client tool results",
   "type": "feature",
-  "status": "in_progress",
+  "status": "completed",
   "issue": 10,
   "created_at": "2026-12-21T21:00:00+11:00",
   "worktree": ".worktrees/tool-result-active-tools",
