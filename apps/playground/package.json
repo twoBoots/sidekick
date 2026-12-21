@@ -1,6 +1,6 @@
 {
   "name": "@twoboots/sidekick-playground",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "Interactive Vue 3 + Vite demo playground for Sidekick",
   "license": "MIT",
@@ -13,9 +13,9 @@
     "typecheck": "vue-tsc --noEmit"
   },
   "dependencies": {
-    "@twoboots/sidekick-core": "^0.2.0",
-    "@twoboots/sidekick-voice": "^0.2.0",
-    "@twoboots/sidekick-vue": "^0.2.0",
+    "@twoboots/sidekick-core": "^0.3.0",
+    "@twoboots/sidekick-voice": "^0.3.0",
+    "@twoboots/sidekick-vue": "^0.3.0",
     "vue": "^3.5.48"
   }
 }

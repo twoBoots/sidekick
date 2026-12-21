@@ -14,7 +14,7 @@ import {
 
 describe('@twoboots/sidekick-core barrel exports', () => {
   it('exports the package version and all public runtime helpers and schemas', () => {
-    expect(SIDEKICK_CORE_VERSION).toBe('0.2.0');
+    expect(SIDEKICK_CORE_VERSION).toBe('0.3.0');
     expect(SidekickModeSchema.parse('command')).toBe('command');
     expect(typeof defineSidekickTools).toBe('function');
     expect(typeof defineA2UICatalog).toBe('function');
