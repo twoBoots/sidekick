@@ -16,6 +16,11 @@ export type TaskStatus = 'todo' | 'in_progress' | 'done';
 export type TaskFilter = 'all' | TaskStatus;
 
 /**
+ * Metric keys displayed on the analytics view.
+ */
+export type AnalyticsMetric = 'total' | TaskStatus;
+
+/**
  * Task entry stored in the playground workspace store.
  */
 export interface TaskItem {
@@ -42,12 +47,14 @@ export interface WorkspaceStore {
   readonly tasks: Ref<readonly TaskItem[]>;
   readonly statusFilter: Ref<TaskFilter>;
   readonly searchQuery: Ref<string>;
+  readonly highlightedMetric: Ref<AnalyticsMetric | null>;
   readonly lastInvalidatedKeys: Ref<readonly string[]>;
   readonly filteredTasks: ComputedRef<readonly TaskItem[]>;
   readonly taskCounts: ComputedRef<TaskStatusCounts>;
   setView(view: WorkspaceView): void;
   setFilter(filter: TaskFilter): void;
   setSearchQuery(query: string): void;
+  setHighlightedMetric(metric: AnalyticsMetric | null): void;
   addTask(title: string, status?: TaskStatus): TaskItem;
   toggleTaskStatus(taskId: string): void;
   archiveCompleted(): number;
@@ -79,6 +86,7 @@ export function createWorkspaceStore(): WorkspaceStore {
   const tasks = ref<readonly TaskItem[]>([...SEEDED_TASKS]);
   const statusFilter = ref<TaskFilter>('all');
   const searchQuery = ref('');
+  const highlightedMetric = ref<AnalyticsMetric | null>(null);
   const lastInvalidatedKeys = ref<readonly string[]>([]);
 
   const filteredTasks = computed<readonly TaskItem[]>(() => {
@@ -129,6 +137,10 @@ export function createWorkspaceStore(): WorkspaceStore {
     searchQuery.value = query;
   }
 
+  function setHighlightedMetric(metric: AnalyticsMetric | null): void {
+    highlightedMetric.value = metric;
+  }
+
   function addTask(title: string, status: TaskStatus = 'todo'): TaskItem {
     taskSequence += 1;
     const item: TaskItem = {
@@ -159,6 +171,7 @@ export function createWorkspaceStore(): WorkspaceStore {
     tasks.value = [...SEEDED_TASKS];
     statusFilter.value = 'all';
     searchQuery.value = '';
+    highlightedMetric.value = null;
   }
 
   function markInvalidated(keys: readonly string[]): void {
@@ -174,12 +187,14 @@ export function createWorkspaceStore(): WorkspaceStore {
     tasks,
     statusFilter,
     searchQuery,
+    highlightedMetric,
     lastInvalidatedKeys,
     filteredTasks,
     taskCounts,
     setView,
     setFilter,
     setSearchQuery,
+    setHighlightedMetric,
     addTask,
     toggleTaskStatus,
     archiveCompleted,

@@ -1,18 +1,29 @@
 <script setup lang="ts">
-import { useSidekick, useSidekickContext } from '@twoboots/sidekick-vue';
+import { useSidekick, useSidekickContext, useSidekickTool } from '@twoboots/sidekick-vue';
 import type { WorkspaceStore } from '../store.js';
+import { workspaceTools } from '../tools.js';
 
 const props = defineProps<{
   store: WorkspaceStore;
 }>();
 
 const sidekick = useSidekick();
-const { taskCounts } = props.store;
+const { taskCounts, highlightedMetric } = props.store;
 const { activeToolNames } = sidekick;
+
+useSidekickTool(
+  workspaceTools.tools.highlightMetric,
+  ({ metric }) => {
+    props.store.setHighlightedMetric(metric);
+    return { highlighted: metric, count: taskCounts.value[metric] };
+  },
+  { sidekick },
+);
 
 useSidekickContext('analytics', () => ({
   activeView: props.store.activeView.value,
   counts: taskCounts.value,
+  highlightedMetric: highlightedMetric.value,
 }));
 </script>
 
@@ -27,19 +38,39 @@ useSidekickContext('analytics', () => ({
     </header>
 
     <div class="stats-grid">
-      <div class="stat-box">
+      <div
+        class="stat-box"
+        :class="{ highlighted: highlightedMetric === 'total' }"
+        :data-highlighted="highlightedMetric === 'total' ? 'true' : undefined"
+        data-testid="metric-total"
+      >
         <span class="stat-label">Total Tasks</span>
         <strong class="stat-value">{{ taskCounts.total }}</strong>
       </div>
-      <div class="stat-box">
+      <div
+        class="stat-box"
+        :class="{ highlighted: highlightedMetric === 'todo' }"
+        :data-highlighted="highlightedMetric === 'todo' ? 'true' : undefined"
+        data-testid="metric-todo"
+      >
         <span class="stat-label">To Do</span>
         <strong class="stat-value">{{ taskCounts.todo }}</strong>
       </div>
-      <div class="stat-box">
+      <div
+        class="stat-box"
+        :class="{ highlighted: highlightedMetric === 'in_progress' }"
+        :data-highlighted="highlightedMetric === 'in_progress' ? 'true' : undefined"
+        data-testid="metric-in_progress"
+      >
         <span class="stat-label">In Progress</span>
         <strong class="stat-value">{{ taskCounts.in_progress }}</strong>
       </div>
-      <div class="stat-box">
+      <div
+        class="stat-box"
+        :class="{ highlighted: highlightedMetric === 'done' }"
+        :data-highlighted="highlightedMetric === 'done' ? 'true' : undefined"
+        data-testid="metric-done"
+      >
         <span class="stat-label">Done</span>
         <strong class="stat-value">{{ taskCounts.done }}</strong>
       </div>
@@ -89,6 +120,12 @@ useSidekickContext('analytics', () => ({
   border: 1px solid #e2e8f0;
   border-radius: 0.5rem;
   background: #ffffff;
+}
+
+.stat-box.highlighted {
+  border-color: #2563eb;
+  background: #eff6ff;
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.2);
 }
 
 .stat-label {

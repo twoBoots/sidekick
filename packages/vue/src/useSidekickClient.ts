@@ -12,7 +12,15 @@ import {
   type SidekickStreamRequest,
   type SidekickToolResultRequest,
 } from '@twoboots/sidekick-core';
-import { getCurrentScope, onScopeDispose, ref, shallowRef, type Ref, type ShallowRef } from 'vue';
+import {
+  getCurrentScope,
+  nextTick,
+  onScopeDispose,
+  ref,
+  shallowRef,
+  type Ref,
+  type ShallowRef,
+} from 'vue';
 import { useSidekick, type SidekickInstance } from './registry.js';
 import { applyA2UIMessageToSurfaces, type A2UISurfaceState } from './surface.js';
 
@@ -252,6 +260,7 @@ export function useSidekickClient(options?: UseSidekickClientOptions): SidekickC
       case 'client_tool': {
         const invokeResult = await sidekick.invokeTool(event.toolName, event.args);
         if (event.expectResult === true) {
+          await nextTick();
           const payload: SidekickToolResultRequest = {
             turnId: event.turnId,
             callId: event.callId,
@@ -259,6 +268,7 @@ export function useSidekickClient(options?: UseSidekickClientOptions): SidekickC
             ...(invokeResult.ok
               ? { result: invokeResult.result }
               : { error: invokeResult.error.message }),
+            activeTools: [...sidekick.activeToolNames.value],
           };
           await dispatchToolResult(payload);
         }

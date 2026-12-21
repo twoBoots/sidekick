@@ -4,8 +4,9 @@ import {
   SidekickToolResultRequestSchema,
   type SidekickActionResponse,
   type SidekickEvent,
+  type SidekickToolResultRequest,
 } from '@twoboots/sidekick-core';
-import type { TaskFilter, WorkspaceStore, WorkspaceView } from './store.js';
+import type { AnalyticsMetric, TaskFilter, WorkspaceStore, WorkspaceView } from './store.js';
 import { workspaceTools } from './tools.js';
 
 interface PendingActionRecord {
@@ -97,17 +98,71 @@ function parseNavigationIntent(normalized: string): WorkspaceView | null {
   return null;
 }
 
+function parseInspectIntent(normalized: string): AnalyticsMetric | null {
+  const match = /\b(?:inspect|focus)\s+(total|todo|done|in_progress|in\s+progress)\b/.exec(
+    normalized,
+  );
+  if (match === null) {
+    return null;
+  }
+  const raw = match[1].replace(/\s+/, '_');
+  if (raw === 'total' || raw === 'todo' || raw === 'in_progress' || raw === 'done') {
+    return raw;
+  }
+  return null;
+}
+
 /**
  * Creates a deterministic in-browser `fetch` implementation simulating a Sidekick SSE backend
  * (`/stream`, `/action`, `/tool-result`) backed by `workspaceTools` and `store`.
  */
 export function createMockSidekickFetch(store: WorkspaceStore): typeof globalThis.fetch {
   const pendingActions = new Map<string, PendingActionRecord>();
+  const pendingToolResults = new Map<
+    string,
+    {
+      resolve: (payload: SidekickToolResultRequest) => void;
+      reject: (error: Error) => void;
+    }
+  >();
   let sequence = 0;
 
   function nextId(prefix: string): string {
     sequence += 1;
     return `${prefix}-${sequence}`;
+  }
+
+  function waitForToolResult(
+    turnId: string,
+    callId: string,
+    signal?: AbortSignal | null,
+  ): Promise<SidekickToolResultRequest> {
+    const key = `${turnId}:${callId}`;
+    return new Promise<SidekickToolResultRequest>((resolve, reject) => {
+      const cleanup = (): void => {
+        pendingToolResults.delete(key);
+        signal?.removeEventListener('abort', onAbort);
+      };
+      const onAbort = (): void => {
+        cleanup();
+        reject(new Error('Stream aborted while awaiting tool result.'));
+      };
+      if (signal?.aborted) {
+        onAbort();
+        return;
+      }
+      signal?.addEventListener('abort', onAbort, { once: true });
+      pendingToolResults.set(key, {
+        resolve: (payload) => {
+          cleanup();
+          resolve(payload);
+        },
+        reject: (err) => {
+          cleanup();
+          reject(err);
+        },
+      });
+    });
   }
 
   return async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
@@ -156,6 +211,124 @@ export function createMockSidekickFetch(store: WorkspaceStore): typeof globalThi
       const addTaskMatch = /^add\s+task\s+(.+)$/i.exec(trimmedInput);
       const filterIntent = parseFilterIntent(normalized);
       const navIntent = parseNavigationIntent(normalized);
+      const inspectIntent = parseInspectIntent(normalized);
+
+      if (inspectIntent !== null) {
+        if (activeNames.has('highlightMetric')) {
+          events.push({
+            type: 'client_tool',
+            turnId: req.turnId,
+            callId: nextId('call-highlight'),
+            toolName: 'highlightMetric',
+            args: { metric: inspectIntent },
+          });
+          events.push({
+            type: 'spoken',
+            turnId: req.turnId,
+            delta: `Highlighted "${inspectIntent}" on Analytics.`,
+            final: true,
+          });
+          events.push({
+            type: 'turn_end',
+            turnId: req.turnId,
+            finishReason: 'stop',
+          });
+          return createSSEResponse(events);
+        }
+
+        if (activeNames.has('navigateToView')) {
+          const navCallId = nextId('call-nav');
+          const encoder = new TextEncoder();
+          const enqueueEvent = (
+            controller: ReadableStreamDefaultController<Uint8Array>,
+            event: SidekickEvent,
+          ): void => {
+            controller.enqueue(encoder.encode(`data: ${JSON.stringify(event)}\n\n`));
+          };
+
+          const stream = new ReadableStream<Uint8Array>({
+            start(controller) {
+              for (const event of events) {
+                enqueueEvent(controller, event);
+              }
+              enqueueEvent(controller, {
+                type: 'client_tool',
+                turnId: req.turnId,
+                callId: navCallId,
+                toolName: 'navigateToView',
+                args: { view: 'analytics' },
+                expectResult: true,
+              });
+
+              void waitForToolResult(req.turnId, navCallId, init?.signal)
+                .then((toolResult) => {
+                  const updatedDefs = workspaceTools.selectActive(toolResult.activeTools ?? []);
+                  const updatedNames = new Set(updatedDefs.map((tool) => tool.name));
+                  if (updatedNames.has('highlightMetric')) {
+                    enqueueEvent(controller, {
+                      type: 'client_tool',
+                      turnId: req.turnId,
+                      callId: nextId('call-highlight'),
+                      toolName: 'highlightMetric',
+                      args: { metric: inspectIntent },
+                    });
+                    enqueueEvent(controller, {
+                      type: 'spoken',
+                      turnId: req.turnId,
+                      delta: `Switched to Analytics and highlighted "${inspectIntent}" in one turn.`,
+                      final: true,
+                    });
+                  } else {
+                    enqueueEvent(controller, {
+                      type: 'spoken',
+                      turnId: req.turnId,
+                      delta: 'Switched to Analytics, but highlightMetric was not mounted.',
+                      final: true,
+                    });
+                  }
+                  enqueueEvent(controller, {
+                    type: 'turn_end',
+                    turnId: req.turnId,
+                    finishReason: 'stop',
+                  });
+                  controller.close();
+                })
+                .catch(() => {
+                  try {
+                    controller.close();
+                  } catch {
+                    // Stream already closed or cancelled.
+                  }
+                });
+            },
+            cancel() {
+              const waiter = pendingToolResults.get(`${req.turnId}:${navCallId}`);
+              waiter?.reject(new Error('Stream cancelled.'));
+            },
+          });
+
+          return new Response(stream, {
+            status: 200,
+            headers: {
+              'Content-Type': 'text/event-stream; charset=utf-8',
+              'Cache-Control': 'no-cache',
+            },
+          });
+        }
+
+        events.push({
+          type: 'spoken',
+          turnId: req.turnId,
+          delta: 'Neither highlightMetric nor navigateToView is active.',
+          final: true,
+        });
+        events.push({
+          type: 'turn_end',
+          turnId: req.turnId,
+          finishReason: 'stop',
+        });
+        return createSSEResponse(events);
+      }
 
       if (addTaskMatch !== null) {
         const title = addTaskMatch[1].trim();
@@ -480,6 +653,8 @@ export function createMockSidekickFetch(store: WorkspaceStore): typeof globalThi
       if (!parsedToolResult.success) {
         return createJsonResponse({ ok: false, error: 'Invalid tool result payload.' }, 400);
       }
+      const key = `${parsedToolResult.data.turnId}:${parsedToolResult.data.callId}`;
+      pendingToolResults.get(key)?.resolve(parsedToolResult.data);
       return createJsonResponse({ ok: true });
     }
 

@@ -1,9 +1,11 @@
 import { defineSidekickTools, type SidekickEvent } from '@twoboots/sidekick-core';
+import { render } from '@testing-library/vue';
 import { describe, expect, it, vi } from 'vitest';
-import { effectScope } from 'vue';
+import { defineComponent, effectScope, h, ref } from 'vue';
 import { z } from 'zod';
 import { createSidekick } from './registry.js';
 import { useSidekickClient } from './useSidekickClient.js';
+import { useSidekickTool } from './useSidekickTool.js';
 
 const clientTools = defineSidekickTools({
   filterBoard: {
@@ -173,6 +175,7 @@ describe('useSidekickClient', () => {
       turnId: 'turn-1',
       callId: 'call-2',
       result: ['task-1', 'task-2'],
+      activeTools: ['filterBoard', 'readSelection'],
     });
 
     expect(onInvalidate).toHaveBeenCalledWith(['tasks:list']);
@@ -435,5 +438,136 @@ describe('useSidekickClient', () => {
     const res = await client.executeAction('a-1', false);
     expect(res.status).toBe('rejected');
     expect(client.pendingActions.value[0].status).toBe('rejected');
+  });
+
+  it('reports activeTools after nextTick when a handler mounts or unmounts components', async () => {
+    const dynamicTools = defineSidekickTools({
+      openDetail: {
+        description: 'Mount detail panel.',
+        scope: 'app',
+        tier: 'read',
+        input: z.object({}),
+      },
+      closeSidebar: {
+        description: 'Unmount sidebar panel.',
+        scope: 'app',
+        tier: 'read',
+        input: z.object({}),
+      },
+      toolB: {
+        description: 'Detail panel tool.',
+        scope: 'view',
+        tier: 'read',
+        input: z.object({}),
+      },
+      toolC: {
+        description: 'Sidebar tool.',
+        scope: 'view',
+        tier: 'read',
+        input: z.object({}),
+      },
+    });
+
+    const sidekick = createSidekick();
+    const showDetail = ref(false);
+    const showSidebar = ref(true);
+
+    const DetailPanel = defineComponent({
+      name: 'DetailPanel',
+      setup() {
+        useSidekickTool(dynamicTools.tools.toolB, () => ({ b: true }), { sidekick });
+        return () => h('div', 'detail');
+      },
+    });
+
+    const SidebarPanel = defineComponent({
+      name: 'SidebarPanel',
+      setup() {
+        useSidekickTool(dynamicTools.tools.toolC, () => ({ c: true }), { sidekick });
+        return () => h('div', 'sidebar');
+      },
+    });
+
+    const Host = defineComponent({
+      name: 'Host',
+      setup() {
+        useSidekickTool(
+          dynamicTools.tools.openDetail,
+          () => {
+            showDetail.value = true;
+            return { opened: true };
+          },
+          { sidekick },
+        );
+        useSidekickTool(
+          dynamicTools.tools.closeSidebar,
+          () => {
+            showSidebar.value = false;
+            return { closed: true };
+          },
+          { sidekick },
+        );
+        return () =>
+          h('div', [
+            showDetail.value ? h(DetailPanel) : null,
+            showSidebar.value ? h(SidebarPanel) : null,
+          ]);
+      },
+    });
+
+    render(Host);
+
+    const toolResults: Record<string, unknown>[] = [];
+    const mockFetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      const body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
+      if (url === '/stream') {
+        const turnId = String(body.turnId);
+        const toolName = turnId === 'turn-mount' ? 'openDetail' : 'closeSidebar';
+        return new Response(
+          createSSEStream([
+            { type: 'turn_start', turnId, mode: 'command' },
+            {
+              type: 'client_tool',
+              turnId,
+              callId: `call-${turnId}`,
+              toolName,
+              args: {},
+              expectResult: true,
+            },
+            { type: 'turn_end', turnId, finishReason: 'stop' },
+          ]),
+          { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
+        );
+      }
+      if (url === '/tool-result') {
+        toolResults.push(body);
+        return new Response('{}', { status: 200 });
+      }
+      return new Response('Not Found', { status: 404 });
+    });
+
+    const client = useSidekickClient({
+      sidekick,
+      fetch: mockFetch as typeof globalThis.fetch,
+    });
+
+    await client.sendCommand('Open detail', { turnId: 'turn-mount' });
+    expect(toolResults[0]).toMatchObject({
+      turnId: 'turn-mount',
+      callId: 'call-turn-mount',
+      result: { opened: true },
+    });
+    expect(toolResults[0].activeTools).toContain('toolB');
+    expect(toolResults[0].activeTools).toContain('toolC');
+
+    await client.sendCommand('Close sidebar', { turnId: 'turn-unmount' });
+    expect(toolResults[1]).toMatchObject({
+      turnId: 'turn-unmount',
+      callId: 'call-turn-unmount',
+      result: { closed: true },
+    });
+    expect(toolResults[1].activeTools).toContain('toolB');
+    expect(toolResults[1].activeTools).not.toContain('toolC');
   });
 });
