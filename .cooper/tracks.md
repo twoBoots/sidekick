@@ -30,7 +30,7 @@ All active, planned, and completed Cooper RFCs and implementation tracks are reg
   - Link: [.cooper/active/vitepress-docs/index.md](./active/vitepress-docs/index.md)
   - Scope: VitePress docs workspace (`@twoboots/sidekick-docs`) with Mermaid diagrams, guides, API reference, CI-verified executable snippets (`docs/snippets/*.spec.ts`), embedded `apps/playground` at `/sidekick/playground/`, and GitHub Pages deploy workflow.
 
-- [ ] **Track: Publish Packages as GitHub Release Tarballs** (`release-tarballs`)
-  - Worktree: `.worktrees/release-tarballs`
+- [x] **Track: Publish Packages as GitHub Release Tarballs** (`release-tarballs`)
+  - Worktree: Teardown complete
   - Link: [.cooper/active/release-tarballs/index.md](./active/release-tarballs/index.md)
   - Scope: Release workflow on `v*` tags attaching `core`/`vue`/`voice` tarballs, peerDependencies for `zod` and `@twoboots/sidekick-core`, `files: ["dist"]`, MIT `LICENSE`, package READMEs, tarball verification script, and release install docs.
