@@ -61,16 +61,16 @@ Unified SSE client for ephemeral `command` turns and persistent `conversation` t
 
 #### `UseSidekickClientOptions`
 
-| Option               | Type                                                            | Default            | Description                                                              |
-| :------------------- | :-------------------------------------------------------------- | :----------------- | :----------------------------------------------------------------------- |
-| `streamEndpoint`     | `string`                                                        | `'/stream'`        | SSE turn endpoint.                                                       |
-| `actionEndpoint`     | `string`                                                        | `'/action'`        | Deterministic action execution endpoint.                                 |
-| `toolResultEndpoint` | `string`                                                        | `'/tool-result'`   | Round-trip endpoint when `client_tool.expectResult === true`.            |
-| `fetch`              | `typeof globalThis.fetch`                                       | `globalThis.fetch` | Custom fetch implementation for SSR/testing.                             |
-| `onInvalidate`       | `(keys: string[]) => void`                                      | `undefined`        | Invoked on `invalidate` SSE events and `POST /action` `invalidate` keys. |
-| `onToolResult`       | `(payload: SidekickToolResultRequest) => Promise<void> \| void` | `undefined`        | Overrides `POST /tool-result` when provided.                             |
-| `headers`            | `Record<string, string> \| (() => Record<string, string>)`      | `undefined`        | Static or dynamic headers merged into every request.                     |
-| `sidekick`           | `SidekickInstance`                                              | `useSidekick()`    | Explicit `SidekickInstance` override.                                    |
+| Option               | Type                                                            | Default            | Description                                                                                                                                                       |
+| :------------------- | :-------------------------------------------------------------- | :----------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `streamEndpoint`     | `string`                                                        | `'/stream'`        | SSE turn endpoint.                                                                                                                                                |
+| `actionEndpoint`     | `string`                                                        | `'/action'`        | Deterministic action execution endpoint.                                                                                                                          |
+| `toolResultEndpoint` | `string`                                                        | `'/tool-result'`   | Round-trip endpoint when `client_tool.expectResult === true`. Consumes `text/event-stream` responses as a turn continuation; ignores non-SSE bodies (`204`/JSON). |
+| `fetch`              | `typeof globalThis.fetch`                                       | `globalThis.fetch` | Custom fetch implementation for SSR/testing.                                                                                                                      |
+| `onInvalidate`       | `(keys: string[]) => void`                                      | `undefined`        | Invoked on `invalidate` SSE events and `POST /action` `invalidate` keys.                                                                                          |
+| `onToolResult`       | `(payload: SidekickToolResultRequest) => Promise<void> \| void` | `undefined`        | Overrides `POST /tool-result` when provided.                                                                                                                      |
+| `headers`            | `Record<string, string> \| (() => Record<string, string>)`      | `undefined`        | Static or dynamic headers merged into every request.                                                                                                              |
+| `sidekick`           | `SidekickInstance`                                              | `useSidekick()`    | Explicit `SidekickInstance` override.                                                                                                                             |
 
 #### `SidekickClient` Return Surface
 
@@ -85,7 +85,7 @@ Unified SSE client for ephemeral `command` turns and persistent `conversation` t
 | `lastError`                         | `ShallowRef<Error \| SidekickErrorEvent \| null>`                                         | Most recent transport, parse, or protocol error.                                                                    |
 | `sendCommand(input, overrides?)`    | `(input: string, overrides?: SidekickSendOverrides) => Promise<void>`                     | Starts an ephemeral `'command'` turn.                                                                               |
 | `sendMessage(input, overrides?)`    | `(input: string, overrides?: SidekickSendOverrides) => Promise<void>`                     | Starts a `'conversation'` turn, preserving or generating `sessionId`.                                               |
-| `cancel()`                          | `() => void`                                                                              | Aborts the active SSE stream.                                                                                       |
+| `cancel()`                          | `() => void`                                                                              | Aborts the active SSE stream (original `/stream` or `/tool-result` continuation).                                   |
 | `executeAction(actionId, decision)` | `(actionId: string, decision: SidekickActionDecision) => Promise<SidekickActionResponse>` | Submits confirmation or rejection to `POST /action`.                                                                |
 | `clearConversation()`               | `() => void`                                                                              | Aborts active stream and clears `sessionId`, `turns`, `lastCommand`, `surfaces`, `pendingActions`, and `lastError`. |
 

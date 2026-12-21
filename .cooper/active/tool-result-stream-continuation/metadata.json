@@ -1,0 +1,10 @@
+{
+  "track_id": "tool-result-stream-continuation",
+  "title": "Continue a turn on the tool-result response stream",
+  "type": "feature",
+  "status": "in_progress",
+  "issue": 15,
+  "created_at": "2026-12-21T22:05:00+11:00",
+  "worktree": ".worktrees/tool-result-stream-continuation",
+  "branch": "tool-result-stream-continuation"
+}

@@ -212,7 +212,31 @@ export function useSidekickClient(options?: UseSidekickClientOptions): SidekickC
     }
   }
 
-  async function dispatchToolResult(payload: SidekickToolResultRequest): Promise<void> {
+  async function consumeSSEStream(
+    body: ReadableStream<Uint8Array>,
+    turnId: string,
+    turnSessionId: string | undefined,
+    signal: AbortSignal,
+  ): Promise<void> {
+    for await (const frame of parseSSEStream(body)) {
+      if (signal.aborted) {
+        break;
+      }
+      if (!frame.ok) {
+        lastError.value = frame.error;
+        status.value = 'error';
+        continue;
+      }
+      await handleEvent(frame.event, turnId, turnSessionId, signal);
+    }
+  }
+
+  async function dispatchToolResult(
+    payload: SidekickToolResultRequest,
+    turnId: string,
+    turnSessionId: string | undefined,
+    signal: AbortSignal,
+  ): Promise<void> {
     if (options?.onToolResult !== undefined) {
       await options.onToolResult(payload);
       return;
@@ -223,13 +247,20 @@ export function useSidekickClient(options?: UseSidekickClientOptions): SidekickC
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
+        Accept: 'text/event-stream, application/json',
         ...resolveHeaders(options?.headers),
       },
       body: JSON.stringify(payload),
+      signal,
     });
 
     if (!response.ok) {
       throw new Error(`Tool result request failed with status ${response.status}.`);
+    }
+
+    const contentType = response.headers.get('content-type') ?? '';
+    if (contentType.toLowerCase().includes('text/event-stream') && response.body !== null) {
+      await consumeSSEStream(response.body, turnId, turnSessionId, signal);
     }
   }
 
@@ -237,6 +268,7 @@ export function useSidekickClient(options?: UseSidekickClientOptions): SidekickC
     event: SidekickEvent,
     fallbackTurnId: string,
     turnSessionId: string | undefined,
+    signal: AbortSignal,
   ): Promise<void> {
     switch (event.type) {
       case 'turn_start': {
@@ -261,16 +293,20 @@ export function useSidekickClient(options?: UseSidekickClientOptions): SidekickC
         const invokeResult = await sidekick.invokeTool(event.toolName, event.args);
         if (event.expectResult === true) {
           await nextTick();
+          if (signal.aborted) {
+            break;
+          }
+          const effectiveSessionId = sessionId.value ?? turnSessionId;
           const payload: SidekickToolResultRequest = {
             turnId: event.turnId,
             callId: event.callId,
-            ...(turnSessionId !== undefined ? { sessionId: turnSessionId } : {}),
+            ...(effectiveSessionId !== undefined ? { sessionId: effectiveSessionId } : {}),
             ...(invokeResult.ok
               ? { result: invokeResult.result }
               : { error: invokeResult.error.message }),
             activeTools: [...sidekick.activeToolNames.value],
           };
-          await dispatchToolResult(payload);
+          await dispatchToolResult(payload, fallbackTurnId, effectiveSessionId, signal);
         }
         break;
       }
@@ -394,16 +430,19 @@ export function useSidekickClient(options?: UseSidekickClientOptions): SidekickC
         throw new Error(`Stream request failed with status ${response.status}.`);
       }
 
-      for await (const frame of parseSSEStream(response.body)) {
-        if (controller.signal.aborted) {
-          break;
+      await consumeSSEStream(response.body, turnId, turnSessionId, controller.signal);
+
+      if (controller.signal.aborted) {
+        updateTurn(turnId, (turn) => ({
+          ...turn,
+          finishReason: 'cancelled',
+          final: true,
+        }));
+        if (activeController === controller) {
+          activeController = null;
+          status.value = 'idle';
         }
-        if (!frame.ok) {
-          lastError.value = frame.error;
-          status.value = 'error';
-          continue;
-        }
-        await handleEvent(frame.event, turnId, turnSessionId);
+        return;
       }
 
       if (activeController === controller) {

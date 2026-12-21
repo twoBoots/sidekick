@@ -55,7 +55,7 @@ sequenceDiagram
   Server-->>Client: client_tool { turnId, callId, toolName, args, expectResult }
   Client->>Client: sidekick.invokeTool(toolName, args)
   opt expectResult === true
-    Client->>Server: POST /tool-result { turnId, callId, result | error }
+    Client->>Server: POST /tool-result { turnId, callId, result | error, activeTools }
   end
   Server-->>Client: invalidate { turnId, keys }
   opt Tier is confirm or explicit
@@ -63,3 +63,10 @@ sequenceDiagram
   end
   Server-->>Client: turn_end { turnId, finishReason }
 ```
+
+## Tool-Result Server Models
+
+`useSidekickClient` supports two backend architectures for `client_tool` handoffs (`expectResult: true`):
+
+1. **Held-open `/stream` (single connection)**: The server keeps the original `POST /stream` response open while the browser runs the tool, returns `204` or `200 application/json` from `POST /tool-result`, and continues emitting events on `/stream`. This is what `apps/playground` uses.
+2. **Continuation `/tool-result` stream (stateless handoffs)**: The server closes `POST /stream` after emitting `client_tool`, persists turn state, and answers `POST /tool-result` with `Content-Type: text/event-stream`. `useSidekickClient` parses that response through the same SSE handler for the active turn, chains further `client_tool` handoffs the same way, and aborts whichever stream is active when `cancel()` is called.
