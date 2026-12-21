@@ -8,17 +8,21 @@
 
 ## Install
 
-```bash
-npm install @twoboots/sidekick-core @twoboots/sidekick-vue vue zod
+Install from GitHub Release tarballs (no npm registry or auth token required) alongside `vue` (`^3.5.0`) and `zod` (`^4.6.7`):
+
+```json
+{
+  "dependencies": {
+    "@twoboots/sidekick-core": "https://github.com/twoBoots/sidekick/releases/download/v0.1.0/twoboots-sidekick-core-0.1.0.tgz",
+    "@twoboots/sidekick-vue": "https://github.com/twoBoots/sidekick/releases/download/v0.1.0/twoboots-sidekick-vue-0.1.0.tgz",
+    "@twoboots/sidekick-voice": "https://github.com/twoBoots/sidekick/releases/download/v0.1.0/twoboots-sidekick-voice-0.1.0.tgz",
+    "vue": "^3.5.0",
+    "zod": "^4.6.7"
+  }
+}
 ```
 
-Optional voice support:
-
-```bash
-npm install @twoboots/sidekick-voice
-```
-
-Install `@vueuse/core` if you want to pass `useWebMCP` as a custom WebMCP adapter.
+`@twoboots/sidekick-voice` is optional. Install `@vueuse/core` if you want to pass `useWebMCP` as a custom WebMCP adapter.
 
 ## Quickstart
 

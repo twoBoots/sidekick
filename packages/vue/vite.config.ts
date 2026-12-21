@@ -17,7 +17,7 @@ export default defineConfig({
       fileName: 'index',
     },
     rolldownOptions: {
-      external: ['vue', '@twoboots/sidekick-core', '@vueuse/core'],
+      external: ['vue', '@twoboots/sidekick-core', '@vueuse/core', 'zod'],
     },
   },
 });
