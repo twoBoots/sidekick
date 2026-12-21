@@ -4,6 +4,7 @@ import {
   onScopeDispose,
   ref,
   shallowRef,
+  watch,
   type Ref,
   type ShallowRef,
 } from 'vue';
@@ -18,8 +19,12 @@ import {
   createForceEndTurnMessage,
   parseFluxMessage,
 } from './flux.js';
+import { createDeepgramFluxTts } from './tts.js';
 import type {
   DeepgramFluxServerMessage,
+  DeepgramFluxTtsController,
+  DeepgramFluxTtsOptions,
+  DeepgramFluxTtsPushOptions,
   SidekickVoiceAudioCapture,
   SidekickVoiceAudioPlayback,
   SidekickVoiceController,
@@ -44,6 +49,17 @@ function toError(error: unknown): Error {
     return error;
   }
   return new Error(typeof error === 'string' ? error : 'Unknown voice error.');
+}
+
+function isTtsController(
+  value: DeepgramFluxTtsOptions | DeepgramFluxTtsController,
+): value is DeepgramFluxTtsController {
+  return (
+    'pushDelta' in value &&
+    typeof value.pushDelta === 'function' &&
+    'cancel' in value &&
+    typeof value.cancel === 'function'
+  );
 }
 
 function defaultWebSocketFactory(url: string, protocols: string[]): SidekickVoiceWebSocket {
@@ -161,6 +177,96 @@ export function useSidekickVoice(options: UseSidekickVoiceOptions): SidekickVoic
   let activeTurnController: AbortController | null = null;
   let activeSpeakController: AbortController | null = null;
 
+  const externalTts: DeepgramFluxTtsController | null =
+    options.tts !== undefined && isTtsController(options.tts) ? options.tts : null;
+  const configuredTtsOptions: DeepgramFluxTtsOptions | undefined =
+    options.tts !== undefined && !isTtsController(options.tts) ? options.tts : undefined;
+  let ownedTts: DeepgramFluxTtsController | null = null;
+  let selectedTtsModel: string | undefined = configuredTtsOptions?.model;
+
+  const sharedPlaybackProxy: SidekickVoiceAudioPlayback = {
+    enqueue(chunk) {
+      return resolvePlayback().enqueue(chunk);
+    },
+    flush() {
+      const activePlayback = options.audioPlayback ?? internalPlayback;
+      activePlayback?.flush();
+    },
+    close() {
+      return Promise.resolve();
+    },
+  };
+
+  function syncSpeakingState(speaking: boolean): void {
+    if (speaking) {
+      if (state.value !== 'error') {
+        state.value = 'speaking';
+      }
+      return;
+    }
+    if (state.value === 'speaking' && activeSpeakController === null) {
+      state.value = mode.value === 'live' && ws !== null ? 'listening' : 'idle';
+    }
+  }
+
+  function ensureTtsController(): DeepgramFluxTtsController {
+    if (externalTts !== null) {
+      return externalTts;
+    }
+    if (ownedTts === null) {
+      ownedTts = createDeepgramFluxTts({
+        ...configuredTtsOptions,
+        getToken: configuredTtsOptions?.getToken ?? options.getToken,
+        model: selectedTtsModel ?? configuredTtsOptions?.model,
+        wsFactory: configuredTtsOptions?.wsFactory ?? wsFactory,
+        audioPlayback: configuredTtsOptions?.audioPlayback ?? sharedPlaybackProxy,
+        onSpeakingChange: (speaking) => {
+          configuredTtsOptions?.onSpeakingChange?.(speaking);
+          syncSpeakingState(speaking);
+        },
+        onError: (error) => {
+          configuredTtsOptions?.onError?.(error);
+          void handleRuntimeError(error);
+        },
+      });
+    }
+    return ownedTts;
+  }
+
+  if (configuredTtsOptions !== undefined) {
+    ensureTtsController();
+  }
+
+  const stopExternalTtsWatch =
+    externalTts !== null
+      ? watch(
+          () => externalTts.isSpeaking.value,
+          (speaking) => {
+            syncSpeakingState(speaking);
+          },
+          { flush: 'sync' },
+        )
+      : null;
+
+  function activeTts(): DeepgramFluxTtsController | null {
+    return externalTts ?? ownedTts;
+  }
+
+  function cancelTts(): void {
+    activeTts()?.cancel();
+    if (state.value === 'speaking' && activeSpeakController === null) {
+      state.value = mode.value === 'live' && ws !== null ? 'listening' : 'idle';
+    }
+  }
+
+  async function closeOwnedTts(): Promise<void> {
+    if (ownedTts !== null) {
+      const ttsToClose = ownedTts;
+      ownedTts = null;
+      await ttsToClose.close();
+    }
+  }
+
   function clearSpeculativeTurn(): void {
     if (speculativeTurn !== null) {
       speculativeTurn.controller.abort();
@@ -222,6 +328,8 @@ export function useSidekickVoice(options: UseSidekickVoiceOptions): SidekickVoic
     sessionToken += 1;
     clearSpeculativeTurn();
     abortActiveTurnAndSpeak();
+    cancelTts();
+    await closeOwnedTts();
     await cleanupTransport(true);
     state.value = 'error';
     lastError.value = error;
@@ -233,6 +341,7 @@ export function useSidekickVoice(options: UseSidekickVoiceOptions): SidekickVoic
     turnIndex: number | undefined,
     activeToken: number,
   ): Promise<void> {
+    cancelTts();
     const controller = new AbortController();
     activeTurnController = controller;
     state.value = 'processing';
@@ -274,8 +383,13 @@ export function useSidekickVoice(options: UseSidekickVoiceOptions): SidekickVoic
 
     switch (message.event) {
       case 'StartOfTurn': {
-        if (mode.value === 'live' && state.value === 'speaking') {
-          resolvePlayback().flush();
+        const tts = activeTts();
+        const wasSpeaking = state.value === 'speaking' || (tts?.isSpeaking.value ?? false);
+        cancelTts();
+        if (mode.value === 'live' && wasSpeaking) {
+          if (tts === null) {
+            resolvePlayback().flush();
+          }
           abortActiveTurnAndSpeak();
           clearSpeculativeTurn();
           state.value = 'listening';
@@ -296,6 +410,7 @@ export function useSidekickVoice(options: UseSidekickVoiceOptions): SidekickVoic
           return;
         }
 
+        cancelTts();
         clearSpeculativeTurn();
         const controller = new AbortController();
         state.value = 'processing';
@@ -324,10 +439,14 @@ export function useSidekickVoice(options: UseSidekickVoiceOptions): SidekickVoic
       }
 
       case 'TurnResumed': {
+        const tts = activeTts();
+        cancelTts();
         if (speculativeTurn !== null) {
           clearSpeculativeTurn();
           if (state.value === 'speaking') {
-            resolvePlayback().flush();
+            if (tts === null) {
+              resolvePlayback().flush();
+            }
             abortActiveTurnAndSpeak();
           }
           if (
@@ -350,6 +469,7 @@ export function useSidekickVoice(options: UseSidekickVoiceOptions): SidekickVoic
         interimTranscript.value = '';
 
         if (mode.value === 'ptt') {
+          cancelTts();
           clearSpeculativeTurn();
           const controller = new AbortController();
           activeTurnController = controller;
@@ -462,6 +582,7 @@ export function useSidekickVoice(options: UseSidekickVoiceOptions): SidekickVoic
       await stop();
     }
 
+    cancelTts();
     sessionToken += 1;
     const activeToken = sessionToken;
 
@@ -563,6 +684,7 @@ export function useSidekickVoice(options: UseSidekickVoiceOptions): SidekickVoic
   }
 
   async function speak(chunks: AsyncIterable<ArrayBuffer> | ArrayBuffer[]): Promise<void> {
+    cancelTts();
     if (activeSpeakController !== null) {
       activeSpeakController.abort();
       activeSpeakController = null;
@@ -599,10 +721,35 @@ export function useSidekickVoice(options: UseSidekickVoiceOptions): SidekickVoic
     }
   }
 
+  async function pushSpokenDelta(
+    delta: string,
+    pushOptions?: DeepgramFluxTtsPushOptions,
+  ): Promise<void> {
+    if (pushOptions?.model !== undefined) {
+      selectedTtsModel = pushOptions.model;
+    }
+    await ensureTtsController().pushDelta(delta, pushOptions);
+  }
+
+  async function flushSpoken(): Promise<void> {
+    const controller = activeTts();
+    if (controller === null) {
+      return;
+    }
+    await controller.flush();
+  }
+
+  function setTtsModel(nextModel: string): void {
+    selectedTtsModel = nextModel;
+    ensureTtsController().setModel(nextModel);
+  }
+
   async function stop(): Promise<void> {
     sessionToken += 1;
     clearSpeculativeTurn();
     abortActiveTurnAndSpeak();
+    cancelTts();
+    await closeOwnedTts();
     await cleanupTransport(true);
     state.value = 'idle';
     mode.value = null;
@@ -610,6 +757,7 @@ export function useSidekickVoice(options: UseSidekickVoiceOptions): SidekickVoic
   }
 
   function reset(): void {
+    cancelTts();
     if (state.value !== 'idle' && state.value !== 'error') {
       void stop();
     }
@@ -623,6 +771,7 @@ export function useSidekickVoice(options: UseSidekickVoiceOptions): SidekickVoic
 
   if (getCurrentScope() !== undefined) {
     onScopeDispose(() => {
+      stopExternalTtsWatch?.();
       void stop();
     });
   }
@@ -638,6 +787,10 @@ export function useSidekickVoice(options: UseSidekickVoiceOptions): SidekickVoic
     start,
     releasePTT,
     speak,
+    pushSpokenDelta,
+    flushSpoken,
+    setTtsModel,
+    cancelTts,
     stop,
     reset,
   };
