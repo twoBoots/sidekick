@@ -1,6 +1,6 @@
 {
   "name": "@twoboots/sidekick-core",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Pure TypeScript and Zod 4 protocol contracts, SSE events, A2UI schemas, and approval tiers for Sidekick",
   "keywords": [
     "a2ui",
