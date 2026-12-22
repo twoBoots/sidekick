@@ -58,7 +58,7 @@ describe('registry', () => {
     // Valid invocation
     const validResult = await sidekick.invokeTool('setFilter', { query: 'urgent' });
     expect(validResult).toEqual({ ok: true, result: { ok: true } });
-    expect(handler).toHaveBeenCalledWith({ query: 'urgent' });
+    expect(handler).toHaveBeenCalledWith({ query: 'urgent' }, { signal: expect.any(AbortSignal) });
 
     unregister();
     expect(sidekick.activeToolNames.value).toEqual([]);
@@ -177,5 +177,29 @@ describe('registry', () => {
     });
 
     expect(() => render(Orphan)).toThrow(/Sidekick instance not found/);
+  });
+
+  it('forwards explicit AbortSignal to tool handlers and defaults to an unaborted signal', async () => {
+    const sidekick = createSidekick();
+    const seenSignals: AbortSignal[] = [];
+
+    sidekick.registerTool(testTools.tools.setFilter, (_args, { signal }) => {
+      seenSignals.push(signal);
+      return { aborted: signal.aborted };
+    });
+
+    const controller = new AbortController();
+    const res1 = await sidekick.invokeTool(
+      'setFilter',
+      { query: 'a' },
+      { signal: controller.signal },
+    );
+    expect(res1).toEqual({ ok: true, result: { aborted: false } });
+    expect(seenSignals[0]).toBe(controller.signal);
+
+    const res2 = await sidekick.invokeTool('setFilter', { query: 'b' });
+    expect(res2).toEqual({ ok: true, result: { aborted: false } });
+    expect(seenSignals[1]).toBeInstanceOf(AbortSignal);
+    expect(seenSignals[1].aborted).toBe(false);
   });
 });

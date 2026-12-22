@@ -100,7 +100,10 @@ function invokeOptionalCleanup(result: unknown): void {
  */
 export function mirrorToolToWebMCP<T extends SidekickToolDefinition>(
   definition: T,
-  handler: (args: SidekickToolInput<T>) => unknown | Promise<unknown>,
+  handler: (
+    args: SidekickToolInput<T>,
+    context: { readonly signal: AbortSignal },
+  ) => unknown | Promise<unknown>,
   options?: MirrorToolToWebMCPOptions,
 ): WebMCPMirrorHandle {
   const doc = options?.document ?? (typeof document !== 'undefined' ? document : undefined);
@@ -126,12 +129,13 @@ export function mirrorToolToWebMCP<T extends SidekickToolDefinition>(
     annotations: {
       readOnlyHint: definition.tier === 'read',
     },
-    execute: async (rawInput) => {
+    execute: async (rawInput, context) => {
       const parsed = definition.input.safeParse(rawInput);
       if (!parsed.success) {
         throw parsed.error;
       }
-      return await handler(parsed.data as SidekickToolInput<T>);
+      const signal = context?.signal ?? new AbortController().signal;
+      return await handler(parsed.data as SidekickToolInput<T>, { signal });
     },
   };
 

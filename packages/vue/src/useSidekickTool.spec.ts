@@ -41,7 +41,10 @@ describe('useSidekickTool', () => {
 
     const result = await sidekick.invokeTool('filterBoard', { status: 'in_progress' });
     expect(result).toEqual({ ok: true, result: 'in_progress' });
-    expect(handler).toHaveBeenCalledWith({ status: 'in_progress' });
+    expect(handler).toHaveBeenCalledWith(
+      { status: 'in_progress' },
+      { signal: expect.any(AbortSignal) },
+    );
 
     view.unmount();
     expect(sidekick.activeToolNames.value).toEqual([]);

@@ -1,6 +1,6 @@
-import type { SidekickToolDefinition, SidekickToolInput } from '@twoboots/sidekick-core';
+import type { SidekickToolDefinition } from '@twoboots/sidekick-core';
 import { getCurrentScope, onScopeDispose } from 'vue';
-import { useSidekick, type SidekickInstance } from './registry.js';
+import { useSidekick, type SidekickInstance, type SidekickToolHandler } from './registry.js';
 import { mirrorToolToWebMCP, type WebMCPAdapter } from './webmcp.js';
 
 /**
@@ -19,7 +19,7 @@ export interface UseSidekickToolOptions {
  */
 export function useSidekickTool<T extends SidekickToolDefinition>(
   toolDef: T,
-  handler: (args: SidekickToolInput<T>) => unknown | Promise<unknown>,
+  handler: SidekickToolHandler<T>,
   options?: UseSidekickToolOptions,
 ): () => void {
   const sidekick = options?.sidekick ?? useSidekick();

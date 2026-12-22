@@ -13,10 +13,25 @@ import type { WebMCPAdapter } from './webmcp.js';
 const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
 /**
+ * Runtime context passed as the second argument to a Sidekick client tool handler.
+ */
+export interface SidekickToolHandlerContext {
+  readonly signal: AbortSignal;
+}
+
+/**
+ * Optional invocation options accepted by `invokeTool` / `invoke`.
+ */
+export interface SidekickToolInvokeOptions {
+  readonly signal?: AbortSignal;
+}
+
+/**
  * Handler function executed when a registered Sidekick client tool is invoked.
  */
 export type SidekickToolHandler<T extends SidekickToolDefinition = SidekickToolDefinition> = (
   args: SidekickToolInput<T>,
+  context: SidekickToolHandlerContext,
 ) => unknown | Promise<unknown>;
 
 /**
@@ -59,7 +74,11 @@ export interface SidekickInstance {
     definition: T,
     handler: SidekickToolHandler<T>,
   ): () => void;
-  invokeTool(toolName: string, rawArgs: unknown): Promise<SidekickToolInvokeResult>;
+  invokeTool(
+    toolName: string,
+    rawArgs: unknown,
+    options?: SidekickToolInvokeOptions,
+  ): Promise<SidekickToolInvokeResult>;
   registerContext(key: string, getter: SidekickContextGetter): () => void;
   getContextSnapshot(): Record<string, unknown>;
 }
@@ -74,8 +93,16 @@ export interface SidekickToolRegistry {
     definition: T,
     handler: SidekickToolHandler<T>,
   ): () => void;
-  invokeTool(toolName: string, rawArgs: unknown): Promise<SidekickToolInvokeResult>;
-  invoke(toolName: string, rawArgs: unknown): Promise<SidekickToolInvokeResult>;
+  invokeTool(
+    toolName: string,
+    rawArgs: unknown,
+    options?: SidekickToolInvokeOptions,
+  ): Promise<SidekickToolInvokeResult>;
+  invoke(
+    toolName: string,
+    rawArgs: unknown,
+    options?: SidekickToolInvokeOptions,
+  ): Promise<SidekickToolInvokeResult>;
 }
 
 interface RegisteredSidekickContext {
@@ -144,7 +171,11 @@ export function createSidekick(options?: CreateSidekickOptions): SidekickInstanc
     };
   }
 
-  async function invokeTool(toolName: string, rawArgs: unknown): Promise<SidekickToolInvokeResult> {
+  async function invokeTool(
+    toolName: string,
+    rawArgs: unknown,
+    invokeOptions?: SidekickToolInvokeOptions,
+  ): Promise<SidekickToolInvokeResult> {
     if (FORBIDDEN_KEYS.has(toolName)) {
       return {
         ok: false,
@@ -168,8 +199,10 @@ export function createSidekick(options?: CreateSidekickOptions): SidekickInstanc
       };
     }
 
+    const signal = invokeOptions?.signal ?? new AbortController().signal;
+
     try {
-      const result = await entry.handler(parsed.data);
+      const result = await entry.handler(parsed.data, { signal });
       return { ok: true, result };
     } catch (error) {
       return {

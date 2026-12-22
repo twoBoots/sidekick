@@ -169,7 +169,7 @@ describe('useSidekickClient', () => {
     });
     expect(fetchCalls[0].headers).toMatchObject({ Authorization: 'Bearer tok' });
 
-    expect(filterSpy).toHaveBeenCalledWith({ status: 'done' });
+    expect(filterSpy).toHaveBeenCalledWith({ status: 'done' }, { signal: expect.any(AbortSignal) });
     expect(fetchCalls[1].url).toBe('/api/tool-result');
     expect(fetchCalls[1].body).toEqual({
       turnId: 'turn-1',
@@ -854,5 +854,214 @@ describe('useSidekickClient', () => {
       final: true,
       finishReason: 'stop',
     });
+  });
+
+  it('records creating turnId on A2UI surfaces across main turns, continuations, and later-turn updates', async () => {
+    const sidekick = createSidekick();
+    sidekick.registerTool(clientTools.tools.readSelection, () => ['task-1']);
+
+    const mockFetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      const body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
+
+      if (url === '/stream' && body.turnId === 'turn-s1') {
+        return new Response(
+          createSSEStream([
+            { type: 'turn_start', turnId: 'turn-s1', sessionId: 'sess-s', mode: 'conversation' },
+            { type: 'spoken', turnId: 'turn-s1', delta: 'Here is the card.', final: true },
+            {
+              type: 'a2ui',
+              turnId: 'turn-s1',
+              message: {
+                version: '1.0',
+                updateComponents: {
+                  surfaceId: 'surface-main',
+                  components: [{ id: 'root', component: 'Card', title: 'Main' }],
+                },
+              },
+            },
+            {
+              type: 'client_tool',
+              turnId: 'turn-s1',
+              callId: 'call-s1',
+              toolName: 'readSelection',
+              args: {},
+              expectResult: true,
+            },
+          ]),
+          { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
+        );
+      }
+
+      if (url === '/tool-result' && body.callId === 'call-s1') {
+        return new Response(
+          createSSEStream([
+            {
+              type: 'a2ui',
+              turnId: 'turn-s1',
+              message: {
+                version: '1.0',
+                updateComponents: {
+                  surfaceId: 'surface-cont',
+                  components: [{ id: 'root', component: 'Card', title: 'Continuation' }],
+                },
+              },
+            },
+            { type: 'turn_end', turnId: 'turn-s1', finishReason: 'stop' },
+          ]),
+          { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
+        );
+      }
+
+      if (url === '/stream' && body.turnId === 'turn-s2') {
+        return new Response(
+          createSSEStream([
+            { type: 'turn_start', turnId: 'turn-s2', sessionId: 'sess-s', mode: 'conversation' },
+            {
+              type: 'a2ui',
+              turnId: 'turn-s2',
+              message: {
+                version: '1.0',
+                updateDataModel: {
+                  surfaceId: 'surface-main',
+                  path: '/count',
+                  value: 99,
+                },
+              },
+            },
+            { type: 'turn_end', turnId: 'turn-s2', finishReason: 'stop' },
+          ]),
+          { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
+        );
+      }
+
+      return new Response('Not Found', { status: 404 });
+    });
+
+    const client = useSidekickClient({
+      sidekick,
+      fetch: mockFetch as typeof globalThis.fetch,
+    });
+
+    await client.sendMessage('Show cards', { turnId: 'turn-s1' });
+    expect(client.surfaces.value.get('surface-main')?.turnId).toBe('turn-s1');
+    expect(client.surfaces.value.get('surface-cont')?.turnId).toBe('turn-s1');
+
+    await client.sendMessage('Update first card', { turnId: 'turn-s2' });
+    expect(client.surfaces.value.get('surface-main')?.turnId).toBe('turn-s1');
+    expect(client.surfaces.value.get('surface-main')?.dataModel).toEqual({ count: 99 });
+  });
+
+  it('aborts a running client tool handler signal on cancel() and skips POST /tool-result', async () => {
+    const sidekick = createSidekick();
+    let capturedSignal: AbortSignal | undefined;
+    let notifyHandlerStarted!: () => void;
+    const handlerStarted = new Promise<void>((resolve) => {
+      notifyHandlerStarted = resolve;
+    });
+
+    sidekick.registerTool(clientTools.tools.readSelection, (_args, { signal }) => {
+      capturedSignal = signal;
+      notifyHandlerStarted();
+      return new Promise((_resolve, reject) => {
+        signal.addEventListener('abort', () => {
+          const err = new Error('Tool aborted');
+          err.name = 'AbortError';
+          reject(err);
+        });
+      });
+    });
+
+    const toolResultSpy = vi.fn();
+    const mockFetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url === '/stream') {
+        return new Response(
+          createSSEStream([
+            { type: 'turn_start', turnId: 'turn-abort-tool', mode: 'command' },
+            {
+              type: 'client_tool',
+              turnId: 'turn-abort-tool',
+              callId: 'call-slow',
+              toolName: 'readSelection',
+              args: {},
+              expectResult: true,
+            },
+          ]),
+          { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
+        );
+      }
+      if (url === '/tool-result') {
+        toolResultSpy();
+        return new Response(null, { status: 204 });
+      }
+      return new Response('Not Found', { status: 404 });
+    });
+
+    const client = useSidekickClient({
+      sidekick,
+      fetch: mockFetch as typeof globalThis.fetch,
+    });
+
+    const pending = client.sendCommand('Slow tool', { turnId: 'turn-abort-tool' });
+    await handlerStarted;
+
+    expect(capturedSignal?.aborted).toBe(false);
+    client.cancel();
+    await pending;
+
+    expect(capturedSignal?.aborted).toBe(true);
+    expect(toolResultSpy).not.toHaveBeenCalled();
+    expect(client.status.value).toBe('idle');
+    expect(client.lastCommand.value).toMatchObject({
+      turnId: 'turn-abort-tool',
+      finishReason: 'cancelled',
+      final: true,
+    });
+  });
+
+  it('gives a client tool handler an unaborted signal when it completes before cancel', async () => {
+    const sidekick = createSidekick();
+    let signalWasAborted: boolean | undefined;
+
+    sidekick.registerTool(clientTools.tools.readSelection, (_args, { signal }) => {
+      signalWasAborted = signal.aborted;
+      return ['task-1'];
+    });
+
+    const mockFetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url === '/stream') {
+        return new Response(
+          createSSEStream([
+            { type: 'turn_start', turnId: 'turn-fast', mode: 'command' },
+            {
+              type: 'client_tool',
+              turnId: 'turn-fast',
+              callId: 'call-fast',
+              toolName: 'readSelection',
+              args: {},
+              expectResult: true,
+            },
+            { type: 'turn_end', turnId: 'turn-fast', finishReason: 'stop' },
+          ]),
+          { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
+        );
+      }
+      if (url === '/tool-result') {
+        return new Response(null, { status: 204 });
+      }
+      return new Response('Not Found', { status: 404 });
+    });
+
+    const client = useSidekickClient({
+      sidekick,
+      fetch: mockFetch as typeof globalThis.fetch,
+    });
+
+    await client.sendCommand('Fast tool', { turnId: 'turn-fast' });
+    expect(signalWasAborted).toBe(false);
+    client.cancel();
+    expect(signalWasAborted).toBe(false);
   });
 });
