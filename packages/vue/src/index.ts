@@ -11,6 +11,8 @@ export {
   type SidekickContextGetter,
   type SidekickInstance,
   type SidekickToolHandler,
+  type SidekickToolHandlerContext,
+  type SidekickToolInvokeOptions,
   type SidekickToolInvokeResult,
   type SidekickToolRegistry,
 } from './registry.js';

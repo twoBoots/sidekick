@@ -146,4 +146,48 @@ describe('surface reducers and prop helpers', () => {
       onClick: noopHandler,
     });
   });
+
+  it('records creating turnId and preserves it across updates from later turns', () => {
+    let surfaces: ReadonlyMap<string, A2UISurfaceState> = new Map();
+
+    surfaces = applyA2UIMessageToSurfaces(
+      surfaces,
+      {
+        version: '1.0',
+        updateComponents: {
+          surfaceId: 'card-1',
+          components: [{ id: 'root', component: 'Card', title: 'Initial' }],
+        },
+      },
+      'turn-1',
+    );
+    expect(surfaces.get('card-1')?.turnId).toBe('turn-1');
+
+    surfaces = applyA2UIMessageToSurfaces(
+      surfaces,
+      {
+        version: '1.0',
+        updateDataModel: {
+          surfaceId: 'card-1',
+          path: '/count',
+          value: 42,
+        },
+      },
+      'turn-2',
+    );
+    expect(surfaces.get('card-1')?.turnId).toBe('turn-1');
+
+    surfaces = applyA2UIMessageToSurfaces(
+      surfaces,
+      {
+        version: '1.0',
+        updateComponents: {
+          surfaceId: 'card-1',
+          components: [{ id: 'root', component: 'Card', title: 'Updated' }],
+        },
+      },
+      'turn-3',
+    );
+    expect(surfaces.get('card-1')?.turnId).toBe('turn-1');
+  });
 });

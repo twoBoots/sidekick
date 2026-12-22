@@ -286,11 +286,11 @@ export function useSidekickClient(options?: UseSidekickClientOptions): SidekickC
         break;
       }
       case 'a2ui': {
-        surfaces.value = applyA2UIMessageToSurfaces(surfaces.value, event.message);
+        surfaces.value = applyA2UIMessageToSurfaces(surfaces.value, event.message, event.turnId);
         break;
       }
       case 'client_tool': {
-        const invokeResult = await sidekick.invokeTool(event.toolName, event.args);
+        const invokeResult = await sidekick.invokeTool(event.toolName, event.args, { signal });
         if (event.expectResult === true) {
           await nextTick();
           if (signal.aborted) {
@@ -466,6 +466,9 @@ export function useSidekickClient(options?: UseSidekickClientOptions): SidekickC
       }
 
       const err = toError(error);
+      if (!controller.signal.aborted) {
+        controller.abort(err);
+      }
       lastError.value = err;
       status.value = 'error';
       updateTurn(turnId, (turn) => ({

@@ -49,3 +49,8 @@ All active, planned, and completed Cooper RFCs and implementation tracks are reg
   - Worktree: Teardown complete
   - Link: [.cooper/active/tool-result-stream-continuation/index.md](./active/tool-result-stream-continuation/index.md)
   - Scope: Consume `text/event-stream` responses from `POST /tool-result` in `useSidekickClient` (with chaining and unified cancellation), preserve `204`/JSON held-open behaviour, and document both server models (Issue #15).
+
+- [ ] **Track: Surface `turnId` & Tool Handler `AbortSignal`** (`surface-turn-and-tool-signal`)
+  - Worktree: `.worktrees/surface-turn-and-tool-signal`
+  - Link: [.cooper/active/surface-turn-and-tool-signal/index.md](./active/surface-turn-and-tool-signal/index.md)
+  - Scope: Record creating `turnId` on `A2UISurfaceState`, pass turn `{ signal: AbortSignal }` to client tool handlers and WebMCP calls, and update docs (Issues #17, #18).

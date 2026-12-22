@@ -53,11 +53,13 @@ During route transitions, `<Suspense>`, or `v-if` toggles, a new component insta
 import { useSidekickTool } from '@twoboots/sidekick-vue';
 import { boardTools } from './tools';
 
-useSidekickTool(boardTools.tools.selectTask, async ({ taskId }) => {
-  await focusTaskCard(taskId);
+useSidekickTool(boardTools.tools.selectTask, async ({ taskId }, { signal }) => {
+  await focusTaskCard(taskId, { signal });
   return { focused: taskId };
 });
 ```
+
+Handlers receive `{ signal: AbortSignal }` as their second argument (existing one-argument handlers keep working). When `useSidekickClient` cancels a turn or its stream fails, `signal` aborts so async handlers (navigation, animations, or awaits) can stop early. WebMCP calls forward the `signal` provided by the caller when present.
 
 ## Mid-Turn Tool Mounting
 

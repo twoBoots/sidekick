@@ -84,10 +84,14 @@ describe('mirrorToolToWebMCP', () => {
 
     const res = await adapterCalls[0].execute({ status: 'done' });
     expect(res).toEqual({ filtered: true });
-    expect(handler).toHaveBeenCalledWith({ status: 'done' });
+    expect(handler).toHaveBeenCalledWith({ status: 'done' }, { signal: expect.any(AbortSignal) });
+
+    const controller = new AbortController();
+    await adapterCalls[0].execute({ status: 'todo' }, { signal: controller.signal });
+    expect(handler).toHaveBeenLastCalledWith({ status: 'todo' }, { signal: controller.signal });
 
     await expect(adapterCalls[0].execute({ status: 'invalid' })).rejects.toThrow();
-    expect(handler).toHaveBeenCalledTimes(1);
+    expect(handler).toHaveBeenCalledTimes(2);
 
     handle.dispose();
     handle.dispose();

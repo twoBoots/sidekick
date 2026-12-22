@@ -16,6 +16,7 @@ const STRING_EVENT_PROP_REGEX = /^on[a-zA-Z]/;
  */
 export interface A2UISurfaceState {
   readonly surfaceId: string;
+  readonly turnId?: string;
   readonly components: ReadonlyMap<string, A2UIComponentNode>;
   readonly rootIds: readonly string[];
   readonly dataModel: Record<string, unknown>;
@@ -65,6 +66,7 @@ function computeRootIds(components: ReadonlyMap<string, A2UIComponentNode>): rea
 export function applyA2UIMessageToSurfaces(
   surfaces: ReadonlyMap<string, A2UISurfaceState>,
   message: A2UIMessage,
+  turnId?: string,
 ): ReadonlyMap<string, A2UISurfaceState> {
   if ('updateComponents' in message) {
     const { surfaceId, components } = message.updateComponents;
@@ -75,8 +77,10 @@ export function applyA2UIMessageToSurfaces(
       nextComponents.set(node.id, node);
     }
 
+    const resolvedTurnId = existing?.turnId ?? turnId;
     const nextSurface: A2UISurfaceState = {
       surfaceId,
+      ...(resolvedTurnId !== undefined ? { turnId: resolvedTurnId } : {}),
       components: nextComponents,
       rootIds: computeRootIds(nextComponents),
       dataModel: existing?.dataModel ?? {},
@@ -92,8 +96,10 @@ export function applyA2UIMessageToSurfaces(
     const existing = surfaces.get(surfaceId);
     const nextDataModel = applyDataModelUpdate(existing?.dataModel ?? {}, path, value);
 
+    const resolvedTurnId = existing?.turnId ?? turnId;
     const nextSurface: A2UISurfaceState = {
       surfaceId,
+      ...(resolvedTurnId !== undefined ? { turnId: resolvedTurnId } : {}),
       components: existing?.components ?? new Map<string, A2UIComponentNode>(),
       rootIds: existing?.rootIds ?? [],
       dataModel: nextDataModel,
