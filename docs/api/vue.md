@@ -6,7 +6,7 @@ Headless Vue 3.5+ composables, reactive tool/context registry, WebMCP mirror ada
 
 | Export                 | Type           | Value                        |
 | :--------------------- | :------------- | :--------------------------- |
-| `SIDEKICK_VUE_VERSION` | `const string` | Package version (`'0.5.0'`). |
+| `SIDEKICK_VUE_VERSION` | `const string` | Package version (`'0.5.1'`). |
 
 ## Registry & Injection
 

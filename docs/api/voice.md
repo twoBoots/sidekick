@@ -6,7 +6,7 @@ Optional Deepgram Flux STT/TTS composable, URL/subprotocol builders, message par
 
 | Export                   | Type           | Value                        |
 | :----------------------- | :------------- | :--------------------------- |
-| `SIDEKICK_VOICE_VERSION` | `const string` | Package version (`'0.5.0'`). |
+| `SIDEKICK_VOICE_VERSION` | `const string` | Package version (`'0.5.1'`). |
 
 ## `useSidekickVoice(options)`
 

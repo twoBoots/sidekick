@@ -1,6 +1,6 @@
 {
   "name": "@twoboots/sidekick-voice",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "Optional browser voice STT/TTS composable for Sidekick",
   "keywords": [
     "sidekick",
@@ -30,10 +30,10 @@
     "test": "vitest run"
   },
   "devDependencies": {
-    "@twoboots/sidekick-core": "^0.5.0"
+    "@twoboots/sidekick-core": "^0.5.1"
   },
   "peerDependencies": {
-    "@twoboots/sidekick-core": "^0.5.0",
+    "@twoboots/sidekick-core": "^0.5.1",
     "vue": "^3.5.0"
   }
 }
