@@ -82,7 +82,7 @@ Additional catalog types: `A2UICatalogComponentDefinition`, `A2UICatalogComponen
 | Schema                              | Type                          | `type` Discriminator | Payload Fields                                                                                   |
 | :---------------------------------- | :---------------------------- | :------------------- | :----------------------------------------------------------------------------------------------- |
 | `SidekickTurnStartEventSchema`      | `SidekickTurnStartEvent`      | `'turn_start'`       | `turnId`, `sessionId?`, `mode`                                                                   |
-| `SidekickSpokenEventSchema`         | `SidekickSpokenEvent`         | `'spoken'`           | `turnId`, `delta`, `final`                                                                       |
+| `SidekickSpokenEventSchema`         | `SidekickSpokenEvent`         | `'spoken'`           | `turnId`, `delta`, `final` (send `final: true` at the end of every text block)                   |
 | `SidekickA2UIEventSchema`           | `SidekickA2UIEvent`           | `'a2ui'`             | `turnId`, `message` (`A2UIMessage`)                                                              |
 | `SidekickClientToolEventSchema`     | `SidekickClientToolEvent`     | `'client_tool'`      | `turnId`, `callId`, `toolName`, `args`, `expectResult?`                                          |
 | `SidekickInvalidateEventSchema`     | `SidekickInvalidateEvent`     | `'invalidate'`       | `turnId`, `keys`                                                                                 |
