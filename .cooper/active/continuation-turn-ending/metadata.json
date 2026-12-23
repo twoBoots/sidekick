@@ -1,0 +1,10 @@
+{
+  "track_id": "continuation-turn-ending",
+  "title": "Keep a continuation's ending after a client tool",
+  "type": "bugfix",
+  "status": "in_progress",
+  "issue": 22,
+  "created_at": "2026-12-23T11:21:00+11:00",
+  "worktree": ".worktrees/continuation-turn-ending",
+  "branch": "continuation-turn-ending"
+}
