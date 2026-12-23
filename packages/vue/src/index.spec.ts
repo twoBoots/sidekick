@@ -22,8 +22,8 @@ import {
 
 describe('@twoboots/sidekick-vue barrel exports', () => {
   it('exports version, composables, surface helpers, and SidekickSurface component', () => {
-    expect(SIDEKICK_VUE_VERSION).toBe('0.4.0');
-    expect(SIDEKICK_CORE_VERSION).toBe('0.4.0');
+    expect(SIDEKICK_VUE_VERSION).toBe('0.5.0');
+    expect(SIDEKICK_CORE_VERSION).toBe('0.5.0');
     expect(SIDEKICK_INJECTION_KEY).toBeTypeOf('symbol');
     expect(createSidekick).toBeTypeOf('function');
     expect(provideSidekick).toBeTypeOf('function');
@@ -48,6 +48,6 @@ describe('@twoboots/sidekick-vue barrel exports', () => {
     });
 
     const { getByTestId } = render(Probe);
-    expect(getByTestId('probe').textContent).toBe('0.4.0');
+    expect(getByTestId('probe').textContent).toBe('0.5.0');
   });
 });

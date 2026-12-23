@@ -13,9 +13,9 @@ Install from GitHub Release tarballs (no npm registry or auth token required) al
 ```json
 {
   "dependencies": {
-    "@twoboots/sidekick-core": "https://github.com/twoBoots/sidekick/releases/download/v0.4.0/twoboots-sidekick-core-0.4.0.tgz",
-    "@twoboots/sidekick-vue": "https://github.com/twoBoots/sidekick/releases/download/v0.4.0/twoboots-sidekick-vue-0.4.0.tgz",
-    "@twoboots/sidekick-voice": "https://github.com/twoBoots/sidekick/releases/download/v0.4.0/twoboots-sidekick-voice-0.4.0.tgz",
+    "@twoboots/sidekick-core": "https://github.com/twoBoots/sidekick/releases/download/v0.5.0/twoboots-sidekick-core-0.5.0.tgz",
+    "@twoboots/sidekick-vue": "https://github.com/twoBoots/sidekick/releases/download/v0.5.0/twoboots-sidekick-vue-0.5.0.tgz",
+    "@twoboots/sidekick-voice": "https://github.com/twoBoots/sidekick/releases/download/v0.5.0/twoboots-sidekick-voice-0.5.0.tgz",
     "vue": "^3.5.0",
     "zod": "^4.6.7"
   }
