@@ -49,9 +49,12 @@ export {
 export { default as SidekickSurface } from './SidekickSurface.vue';
 
 export {
+  isSidekickClientError,
+  SidekickClientError,
   useSidekickClient,
   type SidekickActionDecision,
   type SidekickClient,
+  type SidekickClientErrorCode,
   type SidekickClientStatus,
   type SidekickPendingAction,
   type SidekickPendingActionStatus,

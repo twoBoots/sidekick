@@ -93,6 +93,20 @@ Unified SSE client for ephemeral `command` turns and persistent `conversation` t
 
 Additional client types: `SidekickClientStatus`, `SidekickTurn` (`{ turnId, mode, input, text, blocks, final, finishReason?, error? }`, where each `spoken` event after `final: true` starts a new entry in `blocks` and `text` is `blocks.join('\n\n')`), `SidekickPendingAction`, `SidekickPendingActionStatus`, `SidekickActionDecision`, `SidekickSendOverrides`.
 
+#### Client Errors (`SidekickClientError`)
+
+Errors raised directly by `useSidekickClient` are instances of `SidekickClientError` (an `Error` subclass with a stable `code` and optional HTTP `status`), checked with `isSidekickClientError(err)`:
+
+| Code                         | Raised when                                                                |
+| :--------------------------- | :------------------------------------------------------------------------- |
+| `'continuation_interrupted'` | A `/tool-result` continuation stream closes without `turn_end` or `error`. |
+| `'stream_http_error'`        | `POST /stream` returns a non-2xx response or an empty body (`err.status`). |
+| `'tool_result_http_error'`   | `POST /tool-result` returns a non-2xx response (`err.status`).             |
+| `'action_http_error'`        | `POST /action` returns a non-2xx response (`err.status`).                  |
+| `'fetch_unavailable'`        | No `fetch` implementation is available in the current environment.         |
+
+Server SSE `error` events remain plain `SidekickErrorEvent` objects, and network rejections remain native `Error` instances (such as `TypeError`), so hosts can distinguish all three without inspecting `error.message`.
+
 ## WebMCP Mirroring
 
 | Export                                              | Description                                                                                                                                                                        |
