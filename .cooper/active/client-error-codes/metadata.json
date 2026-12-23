@@ -2,7 +2,7 @@
   "track_id": "client-error-codes",
   "title": "Give client-raised errors stable error codes via SidekickClientError",
   "type": "feature",
-  "status": "in_progress",
+  "status": "completed",
   "issue": 24,
   "created_at": "2026-12-23T13:04:00+11:00",
   "worktree": ".worktrees/client-error-codes",
