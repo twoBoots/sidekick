@@ -234,12 +234,23 @@ export function useSidekickClient(options?: UseSidekickClientOptions): SidekickC
     }
   }
 
+  interface StreamReadState {
+    sawContinuation: boolean;
+    sawTerminalEvent: boolean;
+  }
+
   async function consumeSSEStream(
     body: ReadableStream<Uint8Array>,
     turnId: string,
     turnSessionId: string | undefined,
     signal: AbortSignal,
+    isContinuation = false,
   ): Promise<void> {
+    const streamState: StreamReadState = {
+      sawContinuation: false,
+      sawTerminalEvent: false,
+    };
+
     for await (const frame of parseSSEStream(body)) {
       if (signal.aborted) {
         break;
@@ -249,7 +260,23 @@ export function useSidekickClient(options?: UseSidekickClientOptions): SidekickC
         status.value = 'error';
         continue;
       }
-      await handleEvent(frame.event, turnId, turnSessionId, signal);
+      await handleEvent(frame.event, turnId, turnSessionId, signal, streamState);
+    }
+
+    if (
+      isContinuation &&
+      !signal.aborted &&
+      !streamState.sawTerminalEvent &&
+      !streamState.sawContinuation
+    ) {
+      const interruptedError = new Error('Continuation stream closed before turn_end.');
+      lastError.value = interruptedError;
+      status.value = 'error';
+      updateTurn(turnId, (turn) => ({
+        ...turn,
+        error: interruptedError,
+        final: true,
+      }));
     }
   }
 
@@ -258,10 +285,10 @@ export function useSidekickClient(options?: UseSidekickClientOptions): SidekickC
     turnId: string,
     turnSessionId: string | undefined,
     signal: AbortSignal,
-  ): Promise<void> {
+  ): Promise<boolean> {
     if (options?.onToolResult !== undefined) {
       await options.onToolResult(payload);
-      return;
+      return false;
     }
 
     const fetchFn = resolveFetch();
@@ -282,8 +309,11 @@ export function useSidekickClient(options?: UseSidekickClientOptions): SidekickC
 
     const contentType = response.headers.get('content-type') ?? '';
     if (contentType.toLowerCase().includes('text/event-stream') && response.body !== null) {
-      await consumeSSEStream(response.body, turnId, turnSessionId, signal);
+      await consumeSSEStream(response.body, turnId, turnSessionId, signal, true);
+      return true;
     }
+
+    return false;
   }
 
   async function handleEvent(
@@ -291,6 +321,7 @@ export function useSidekickClient(options?: UseSidekickClientOptions): SidekickC
     fallbackTurnId: string,
     turnSessionId: string | undefined,
     signal: AbortSignal,
+    streamState: StreamReadState,
   ): Promise<void> {
     switch (event.type) {
       case 'turn_start': {
@@ -324,7 +355,15 @@ export function useSidekickClient(options?: UseSidekickClientOptions): SidekickC
               : { error: invokeResult.error.message }),
             activeTools: [...sidekick.activeToolNames.value],
           };
-          await dispatchToolResult(payload, fallbackTurnId, effectiveSessionId, signal);
+          const continued = await dispatchToolResult(
+            payload,
+            fallbackTurnId,
+            effectiveSessionId,
+            signal,
+          );
+          if (continued) {
+            streamState.sawContinuation = true;
+          }
         }
         break;
       }
@@ -359,6 +398,10 @@ export function useSidekickClient(options?: UseSidekickClientOptions): SidekickC
         break;
       }
       case 'turn_end': {
+        if (event.finishReason === 'action_pending' && streamState.sawContinuation) {
+          break;
+        }
+        streamState.sawTerminalEvent = true;
         updateTurn(event.turnId, (turn) => ({
           ...turn,
           finishReason: event.finishReason,
@@ -370,6 +413,7 @@ export function useSidekickClient(options?: UseSidekickClientOptions): SidekickC
         break;
       }
       case 'error': {
+        streamState.sawTerminalEvent = true;
         lastError.value = event;
         status.value = 'error';
         updateTurn(event.turnId ?? fallbackTurnId, (turn) => ({

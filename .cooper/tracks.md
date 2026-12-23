@@ -59,3 +59,8 @@ All active, planned, and completed Cooper RFCs and implementation tracks are reg
   - Worktree: Teardown complete
   - Link: [.cooper/active/spoken-text-blocks/index.md](./active/spoken-text-blocks/index.md)
   - Scope: Add `SidekickTurn.blocks`, start a new block after `spoken` `final: true` (including across `/tool-result` continuations), join `text` with `"\n\n"`, and document per-block `final: true` (Issue #20).
+
+- [ ] **Track: Keep a Continuation's Ending After a Client Tool** (`continuation-turn-ending`)
+  - Worktree: `.worktrees/continuation-turn-ending`
+  - Link: [.cooper/active/continuation-turn-ending/index.md](./active/continuation-turn-ending/index.md)
+  - Scope: Prevent trailing `turn_end` (`action_pending`) on earlier streams from overwriting continuation endings, and mark cut-short continuations as `error` in `useSidekickClient` (Issue #22).

@@ -1181,4 +1181,187 @@ describe('useSidekickClient', () => {
     expect(client.lastCommand.value?.blocks).toEqual(['Part A Part B']);
     expect(client.lastCommand.value?.text).toBe('Part A Part B');
   });
+
+  it('keeps a continuation stop or error ending when the earlier stream ends with action_pending', async () => {
+    const sidekick = createSidekick();
+    sidekick.registerTool(clientTools.tools.readSelection, () => ['task-1']);
+
+    const mockFetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      const body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
+
+      if (url === '/stream') {
+        const turnId = String(body.turnId);
+        return new Response(
+          createSSEStream([
+            { type: 'turn_start', turnId, mode: 'command' },
+            {
+              type: 'client_tool',
+              turnId,
+              callId: `call-${turnId}`,
+              toolName: 'readSelection',
+              args: {},
+              expectResult: true,
+            },
+            { type: 'turn_end', turnId, finishReason: 'action_pending' },
+          ]),
+          { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
+        );
+      }
+
+      if (url === '/tool-result' && body.turnId === 'turn-cont-stop') {
+        return new Response(
+          createSSEStream([
+            { type: 'spoken', turnId: 'turn-cont-stop', delta: 'Done.', final: true },
+            { type: 'turn_end', turnId: 'turn-cont-stop', finishReason: 'stop' },
+          ]),
+          { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
+        );
+      }
+
+      if (url === '/tool-result' && body.turnId === 'turn-cont-error') {
+        return new Response(
+          createSSEStream([
+            {
+              type: 'error',
+              turnId: 'turn-cont-error',
+              code: 'MODEL_FAIL',
+              message: 'Model failed mid-continuation.',
+              retryable: false,
+            },
+          ]),
+          { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
+        );
+      }
+
+      return new Response('Not Found', { status: 404 });
+    });
+
+    const client = useSidekickClient({
+      sidekick,
+      fetch: mockFetch as typeof globalThis.fetch,
+    });
+
+    await client.sendCommand('Stop case', { turnId: 'turn-cont-stop' });
+    expect(client.status.value).toBe('idle');
+    expect(client.lastCommand.value).toMatchObject({
+      turnId: 'turn-cont-stop',
+      text: 'Done.',
+      finishReason: 'stop',
+      final: true,
+    });
+
+    await client.sendCommand('Error case', { turnId: 'turn-cont-error' });
+    expect(client.status.value).toBe('error');
+    expect(client.lastCommand.value?.finishReason).toBeUndefined();
+    expect(client.lastCommand.value?.error).toMatchObject({
+      type: 'error',
+      code: 'MODEL_FAIL',
+    });
+  });
+
+  it('marks a continuation that closes without turn_end or error as cut short, and lets the last chained continuation win', async () => {
+    const sidekick = createSidekick();
+    sidekick.registerTool(clientTools.tools.readSelection, () => ['task-1']);
+    sidekick.registerTool(clientTools.tools.filterBoard, ({ status }) => ({ status }));
+
+    const mockFetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      const body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
+
+      if (url === '/stream' && body.turnId === 'turn-truncated') {
+        return new Response(
+          createSSEStream([
+            { type: 'turn_start', turnId: 'turn-truncated', mode: 'command' },
+            {
+              type: 'client_tool',
+              turnId: 'turn-truncated',
+              callId: 'call-trunc',
+              toolName: 'readSelection',
+              args: {},
+              expectResult: true,
+            },
+            { type: 'turn_end', turnId: 'turn-truncated', finishReason: 'action_pending' },
+          ]),
+          { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
+        );
+      }
+
+      if (url === '/tool-result' && body.callId === 'call-trunc') {
+        return new Response(
+          createSSEStream([
+            { type: 'spoken', turnId: 'turn-truncated', delta: 'Partial...', final: false },
+          ]),
+          { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
+        );
+      }
+
+      if (url === '/stream' && body.turnId === 'turn-two-handoffs') {
+        return new Response(
+          createSSEStream([
+            { type: 'turn_start', turnId: 'turn-two-handoffs', mode: 'command' },
+            {
+              type: 'client_tool',
+              turnId: 'turn-two-handoffs',
+              callId: 'call-1',
+              toolName: 'readSelection',
+              args: {},
+              expectResult: true,
+            },
+            { type: 'turn_end', turnId: 'turn-two-handoffs', finishReason: 'action_pending' },
+          ]),
+          { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
+        );
+      }
+
+      if (url === '/tool-result' && body.callId === 'call-1') {
+        return new Response(
+          createSSEStream([
+            {
+              type: 'client_tool',
+              turnId: 'turn-two-handoffs',
+              callId: 'call-2',
+              toolName: 'filterBoard',
+              args: { status: 'done' },
+              expectResult: true,
+            },
+            { type: 'turn_end', turnId: 'turn-two-handoffs', finishReason: 'action_pending' },
+          ]),
+          { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
+        );
+      }
+
+      if (url === '/tool-result' && body.callId === 'call-2') {
+        return new Response(
+          createSSEStream([
+            { type: 'spoken', turnId: 'turn-two-handoffs', delta: 'All set.', final: true },
+            { type: 'turn_end', turnId: 'turn-two-handoffs', finishReason: 'stop' },
+          ]),
+          { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
+        );
+      }
+
+      return new Response('Not Found', { status: 404 });
+    });
+
+    const client = useSidekickClient({
+      sidekick,
+      fetch: mockFetch as typeof globalThis.fetch,
+    });
+
+    await client.sendCommand('Truncated', { turnId: 'turn-truncated' });
+    expect(client.status.value).toBe('error');
+    expect(client.lastCommand.value?.finishReason).toBeUndefined();
+    expect(client.lastCommand.value?.error).toBeInstanceOf(Error);
+    expect(client.lastCommand.value?.final).toBe(true);
+
+    await client.sendCommand('Two handoffs', { turnId: 'turn-two-handoffs' });
+    expect(client.status.value).toBe('idle');
+    expect(client.lastCommand.value).toMatchObject({
+      turnId: 'turn-two-handoffs',
+      text: 'All set.',
+      finishReason: 'stop',
+      final: true,
+    });
+  });
 });
