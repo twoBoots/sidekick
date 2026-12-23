@@ -1064,4 +1064,121 @@ describe('useSidekickClient', () => {
     client.cancel();
     expect(signalWasAborted).toBe(false);
   });
+
+  it('splits spoken blocks after final: true around a client_tool and joins text with a blank line', async () => {
+    const sidekick = createSidekick();
+    sidekick.registerTool(clientTools.tools.readSelection, () => ['task-1']);
+
+    const mockFetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url === '/stream') {
+        return new Response(
+          createSSEStream([
+            { type: 'turn_start', turnId: 'turn-blocks-1', mode: 'command' },
+            { type: 'spoken', turnId: 'turn-blocks-1', delta: 'Checking ', final: false },
+            { type: 'spoken', turnId: 'turn-blocks-1', delta: 'the board.', final: true },
+            {
+              type: 'client_tool',
+              turnId: 'turn-blocks-1',
+              callId: 'call-b1',
+              toolName: 'readSelection',
+              args: {},
+            },
+            { type: 'spoken', turnId: 'turn-blocks-1', delta: 'One task ', final: false },
+            { type: 'spoken', turnId: 'turn-blocks-1', delta: 'is selected.', final: true },
+            { type: 'turn_end', turnId: 'turn-blocks-1', finishReason: 'stop' },
+          ]),
+          { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
+        );
+      }
+      return new Response('Not Found', { status: 404 });
+    });
+
+    const client = useSidekickClient({
+      sidekick,
+      fetch: mockFetch as typeof globalThis.fetch,
+    });
+
+    await client.sendCommand('Check board', { turnId: 'turn-blocks-1' });
+    expect(client.lastCommand.value?.blocks).toEqual([
+      'Checking the board.',
+      'One task is selected.',
+    ]);
+    expect(client.lastCommand.value?.text).toBe('Checking the board.\n\nOne task is selected.');
+  });
+
+  it('splits spoken blocks across a /tool-result continuation and keeps non-final streams unchanged', async () => {
+    const sidekick = createSidekick();
+    sidekick.registerTool(clientTools.tools.readSelection, () => ['task-1']);
+
+    const mockFetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      const body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
+
+      if (url === '/stream' && body.turnId === 'turn-blocks-cont') {
+        return new Response(
+          createSSEStream([
+            { type: 'turn_start', turnId: 'turn-blocks-cont', mode: 'conversation' },
+            {
+              type: 'spoken',
+              turnId: 'turn-blocks-cont',
+              delta: 'Opening the panel now.',
+              final: true,
+            },
+            {
+              type: 'client_tool',
+              turnId: 'turn-blocks-cont',
+              callId: 'call-b2',
+              toolName: 'readSelection',
+              args: {},
+              expectResult: true,
+            },
+          ]),
+          { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
+        );
+      }
+
+      if (url === '/tool-result' && body.callId === 'call-b2') {
+        return new Response(
+          createSSEStream([
+            {
+              type: 'spoken',
+              turnId: 'turn-blocks-cont',
+              delta: 'Task 1 is ready.',
+              final: true,
+            },
+            { type: 'turn_end', turnId: 'turn-blocks-cont', finishReason: 'stop' },
+          ]),
+          { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
+        );
+      }
+
+      if (url === '/stream' && body.turnId === 'turn-nofinal') {
+        return new Response(
+          createSSEStream([
+            { type: 'turn_start', turnId: 'turn-nofinal', mode: 'command' },
+            { type: 'spoken', turnId: 'turn-nofinal', delta: 'Part A ', final: false },
+            { type: 'spoken', turnId: 'turn-nofinal', delta: 'Part B', final: false },
+            { type: 'turn_end', turnId: 'turn-nofinal', finishReason: 'stop' },
+          ]),
+          { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
+        );
+      }
+
+      return new Response('Not Found', { status: 404 });
+    });
+
+    const client = useSidekickClient({
+      sidekick,
+      fetch: mockFetch as typeof globalThis.fetch,
+    });
+
+    await client.sendMessage('Open panel', { turnId: 'turn-blocks-cont' });
+    expect(client.turns.value[0]?.blocks).toEqual(['Opening the panel now.', 'Task 1 is ready.']);
+    expect(client.turns.value[0]?.text).toBe('Opening the panel now.\n\nTask 1 is ready.');
+
+    await client.sendCommand('No final', { turnId: 'turn-nofinal' });
+    expect(client.lastCommand.value?.blocks).toEqual(['Part A Part B']);
+    expect(client.lastCommand.value?.text).toBe('Part A Part B');
+  });
 });

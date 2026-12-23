@@ -54,3 +54,8 @@ All active, planned, and completed Cooper RFCs and implementation tracks are reg
   - Worktree: Teardown complete
   - Link: [.cooper/active/surface-turn-and-tool-signal/index.md](./active/surface-turn-and-tool-signal/index.md)
   - Scope: Record creating `turnId` on `A2UISurfaceState`, pass turn `{ signal: AbortSignal }` to client tool handlers and WebMCP calls, and update docs (Issues #17, #18).
+
+- [ ] **Track: Keep Text Blocks Apart** (`spoken-text-blocks`)
+  - Worktree: `.worktrees/spoken-text-blocks`
+  - Link: [.cooper/active/spoken-text-blocks/index.md](./active/spoken-text-blocks/index.md)
+  - Scope: Add `SidekickTurn.blocks`, start a new block after `spoken` `final: true` (including across `/tool-result` continuations), join `text` with `"\n\n"`, and document per-block `final: true` (Issue #20).

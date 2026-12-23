@@ -37,6 +37,7 @@ export interface SidekickTurn {
   readonly mode: SidekickMode;
   readonly input: string;
   readonly text: string;
+  readonly blocks: readonly string[];
   readonly final: boolean;
   readonly finishReason?: SidekickFinishReason;
   readonly error?: SidekickErrorEvent | Error;
@@ -145,6 +146,27 @@ function isAbortError(error: unknown, signal: AbortSignal): boolean {
     return true;
   }
   return error instanceof Error && error.name === 'AbortError';
+}
+
+function appendSpokenDelta(turn: SidekickTurn, delta: string, final: boolean): SidekickTurn {
+  if (delta.length === 0 && (turn.blocks.length === 0 || turn.final)) {
+    return {
+      ...turn,
+      final,
+    };
+  }
+
+  const nextBlocks =
+    turn.blocks.length === 0 || turn.final
+      ? [...turn.blocks, delta]
+      : [...turn.blocks.slice(0, -1), `${turn.blocks[turn.blocks.length - 1]}${delta}`];
+
+  return {
+    ...turn,
+    blocks: nextBlocks,
+    text: nextBlocks.join('\n\n'),
+    final,
+  };
 }
 
 /**
@@ -278,11 +300,7 @@ export function useSidekickClient(options?: UseSidekickClientOptions): SidekickC
         break;
       }
       case 'spoken': {
-        updateTurn(event.turnId, (turn) => ({
-          ...turn,
-          text: turn.text + event.delta,
-          final: event.final,
-        }));
+        updateTurn(event.turnId, (turn) => appendSpokenDelta(turn, event.delta, event.final));
         break;
       }
       case 'a2ui': {
@@ -390,6 +408,7 @@ export function useSidekickClient(options?: UseSidekickClientOptions): SidekickC
       mode,
       input,
       text: '',
+      blocks: [],
       final: false,
     };
 

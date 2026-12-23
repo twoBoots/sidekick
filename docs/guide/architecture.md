@@ -70,3 +70,5 @@ sequenceDiagram
 
 1. **Held-open `/stream` (single connection)**: The server keeps the original `POST /stream` response open while the browser runs the tool, returns `204` or `200 application/json` from `POST /tool-result`, and continues emitting events on `/stream`. This is what `apps/playground` uses.
 2. **Continuation `/tool-result` stream (stateless handoffs)**: The server closes `POST /stream` after emitting `client_tool`, persists turn state, and answers `POST /tool-result` with `Content-Type: text/event-stream`. `useSidekickClient` parses that response through the same SSE handler for the active turn, chains further `client_tool` handoffs the same way, and aborts whichever stream is active when `cancel()` is called.
+
+When a turn speaks before and after a `client_tool` (on one stream or across a continuation), the server should send `final: true` on the last `spoken` event of every text block, not only the final block of the turn. `useSidekickClient` starts a new entry in `turn.blocks` after each `final: true` and joins them with `"\n\n"` in `turn.text`.

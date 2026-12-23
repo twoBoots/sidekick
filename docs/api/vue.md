@@ -91,7 +91,7 @@ Unified SSE client for ephemeral `command` turns and persistent `conversation` t
 | `executeAction(actionId, decision)` | `(actionId: string, decision: SidekickActionDecision) => Promise<SidekickActionResponse>` | Submits confirmation or rejection to `POST /action`.                                                                |
 | `clearConversation()`               | `() => void`                                                                              | Aborts active stream and clears `sessionId`, `turns`, `lastCommand`, `surfaces`, `pendingActions`, and `lastError`. |
 
-Additional client types: `SidekickClientStatus`, `SidekickTurn`, `SidekickPendingAction`, `SidekickPendingActionStatus`, `SidekickActionDecision`, `SidekickSendOverrides`.
+Additional client types: `SidekickClientStatus`, `SidekickTurn` (`{ turnId, mode, input, text, blocks, final, finishReason?, error? }`, where each `spoken` event after `final: true` starts a new entry in `blocks` and `text` is `blocks.join('\n\n')`), `SidekickPendingAction`, `SidekickPendingActionStatus`, `SidekickActionDecision`, `SidekickSendOverrides`.
 
 ## WebMCP Mirroring
 
