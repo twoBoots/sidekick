@@ -2,7 +2,7 @@
   "track_id": "spoken-text-blocks",
   "title": "Keep text blocks apart when a turn speaks around a client tool",
   "type": "feature",
-  "status": "in_progress",
+  "status": "completed",
   "issue": 20,
   "created_at": "2026-12-23T10:58:00+11:00",
   "worktree": ".worktrees/spoken-text-blocks",
