@@ -1,6 +1,6 @@
 {
   "name": "@twoboots/sidekick-vue",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "description": "Headless Vue 3.5+ composables, tool registry, WebMCP mirror, and declarative A2UI surface renderer for Sidekick",
   "keywords": [
     "a2ui",
@@ -30,11 +30,11 @@
     "test": "vitest run"
   },
   "devDependencies": {
-    "@twoboots/sidekick-core": "^0.5.1",
+    "@twoboots/sidekick-core": "^0.6.0",
     "zod": "^4.6.7"
   },
   "peerDependencies": {
-    "@twoboots/sidekick-core": "^0.5.1",
+    "@twoboots/sidekick-core": "^0.6.0",
     "@vueuse/core": "^14.0.0 || ^15.0.0",
     "vue": "^3.5.0",
     "zod": "^4.6.7"
