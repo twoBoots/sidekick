@@ -4,7 +4,11 @@ import { describe, expect, it, vi } from 'vitest';
 import { defineComponent, effectScope, h, ref } from 'vue';
 import { z } from 'zod';
 import { createSidekick } from './registry.js';
-import { useSidekickClient } from './useSidekickClient.js';
+import {
+  isSidekickClientError,
+  SidekickClientError,
+  useSidekickClient,
+} from './useSidekickClient.js';
 import { useSidekickTool } from './useSidekickTool.js';
 
 const clientTools = defineSidekickTools({
@@ -352,13 +356,23 @@ describe('useSidekickClient', () => {
 
     await client.sendCommand('Fail 500', { turnId: 't-500' });
     expect(client.status.value).toBe('error');
-    expect(client.lastError.value).toBeInstanceOf(Error);
+    expect(client.lastError.value).toBeInstanceOf(SidekickClientError);
+    expect(isSidekickClientError(client.lastError.value)).toBe(true);
+    if (isSidekickClientError(client.lastError.value)) {
+      expect(client.lastError.value.code).toBe('stream_http_error');
+      expect(client.lastError.value.status).toBe(500);
+    }
 
     await client.sendCommand('SSE error', { turnId: 't-err-event' });
     expect(client.status.value).toBe('error');
+    expect(isSidekickClientError(client.lastError.value)).toBe(false);
 
     await expect(client.executeAction('missing', false)).rejects.toThrow(/status 502/);
-    expect(client.lastError.value).toBeInstanceOf(Error);
+    expect(client.lastError.value).toBeInstanceOf(SidekickClientError);
+    if (isSidekickClientError(client.lastError.value)) {
+      expect(client.lastError.value.code).toBe('action_http_error');
+      expect(client.lastError.value.status).toBe(502);
+    }
   });
 
   it('handles boolean executeAction, action upsert, error without turnId, and failed tool-result POST', async () => {
@@ -1352,7 +1366,14 @@ describe('useSidekickClient', () => {
     await client.sendCommand('Truncated', { turnId: 'turn-truncated' });
     expect(client.status.value).toBe('error');
     expect(client.lastCommand.value?.finishReason).toBeUndefined();
-    expect(client.lastCommand.value?.error).toBeInstanceOf(Error);
+    expect(client.lastCommand.value?.error).toBeInstanceOf(SidekickClientError);
+    expect(isSidekickClientError(client.lastCommand.value?.error)).toBe(true);
+    if (isSidekickClientError(client.lastCommand.value?.error)) {
+      expect(client.lastCommand.value.error.code).toBe('continuation_interrupted');
+      expect(client.lastCommand.value.error.message).toBe(
+        'Continuation stream closed before turn_end.',
+      );
+    }
     expect(client.lastCommand.value?.final).toBe(true);
 
     await client.sendCommand('Two handoffs', { turnId: 'turn-two-handoffs' });
@@ -1363,5 +1384,49 @@ describe('useSidekickClient', () => {
       finishReason: 'stop',
       final: true,
     });
+  });
+
+  it('distinguishes tool_result_http_error and network failures cleanly', async () => {
+    const sidekick = createSidekick();
+    sidekick.registerTool(clientTools.tools.readSelection, () => ['task-1']);
+
+    const mockFetch = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(
+          createSSEStream([
+            { type: 'turn_start', turnId: 'turn-tr-500', mode: 'command' },
+            {
+              type: 'client_tool',
+              turnId: 'turn-tr-500',
+              callId: 'call-tr-500',
+              toolName: 'readSelection',
+              args: {},
+              expectResult: true,
+            },
+          ]),
+          { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
+        ),
+      )
+      .mockResolvedValueOnce(new Response('Bad Gateway', { status: 502 }))
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'));
+
+    const client = useSidekickClient({
+      sidekick,
+      fetch: mockFetch as typeof globalThis.fetch,
+    });
+
+    await client.sendCommand('Tool result 502', { turnId: 'turn-tr-500' });
+    expect(client.status.value).toBe('error');
+    expect(isSidekickClientError(client.lastError.value)).toBe(true);
+    if (isSidekickClientError(client.lastError.value)) {
+      expect(client.lastError.value.code).toBe('tool_result_http_error');
+      expect(client.lastError.value.status).toBe(502);
+    }
+
+    await client.sendCommand('Network down', { turnId: 'turn-net' });
+    expect(client.status.value).toBe('error');
+    expect(client.lastError.value).toBeInstanceOf(TypeError);
+    expect(isSidekickClientError(client.lastError.value)).toBe(false);
   });
 });

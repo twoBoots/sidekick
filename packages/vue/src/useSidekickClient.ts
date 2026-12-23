@@ -25,6 +25,45 @@ import { useSidekick, type SidekickInstance } from './registry.js';
 import { applyA2UIMessageToSurfaces, type A2UISurfaceState } from './surface.js';
 
 /**
+ * Stable error codes raised directly by `useSidekickClient`.
+ */
+export type SidekickClientErrorCode =
+  | 'fetch_unavailable'
+  | 'stream_http_error'
+  | 'tool_result_http_error'
+  | 'action_http_error'
+  | 'continuation_interrupted';
+
+/**
+ * Structured error raised directly by `useSidekickClient` with a stable `code`
+ * (and optional HTTP `status`), so hosts never need to match on `error.message`.
+ */
+export class SidekickClientError extends Error {
+  readonly code: SidekickClientErrorCode;
+  readonly status?: number;
+
+  constructor(
+    code: SidekickClientErrorCode,
+    message: string,
+    options?: { readonly status?: number; readonly cause?: unknown },
+  ) {
+    super(message, options?.cause !== undefined ? { cause: options.cause } : undefined);
+    this.name = 'SidekickClientError';
+    this.code = code;
+    if (options?.status !== undefined) {
+      this.status = options.status;
+    }
+  }
+}
+
+/**
+ * Type guard checking whether an unknown error value is a `SidekickClientError`.
+ */
+export function isSidekickClientError(value: unknown): value is SidekickClientError {
+  return value instanceof SidekickClientError;
+}
+
+/**
  * Execution state of the Sidekick streaming client.
  */
 export type SidekickClientStatus = 'idle' | 'streaming' | 'error';
@@ -193,7 +232,10 @@ export function useSidekickClient(options?: UseSidekickClientOptions): SidekickC
   function resolveFetch(): typeof globalThis.fetch {
     const fetchFn = options?.fetch ?? globalThis.fetch;
     if (typeof fetchFn !== 'function') {
-      throw new Error('Fetch API is unavailable in this environment.');
+      throw new SidekickClientError(
+        'fetch_unavailable',
+        'Fetch API is unavailable in this environment.',
+      );
     }
     return fetchFn;
   }
@@ -269,7 +311,10 @@ export function useSidekickClient(options?: UseSidekickClientOptions): SidekickC
       !streamState.sawTerminalEvent &&
       !streamState.sawContinuation
     ) {
-      const interruptedError = new Error('Continuation stream closed before turn_end.');
+      const interruptedError = new SidekickClientError(
+        'continuation_interrupted',
+        'Continuation stream closed before turn_end.',
+      );
       lastError.value = interruptedError;
       status.value = 'error';
       updateTurn(turnId, (turn) => ({
@@ -304,7 +349,11 @@ export function useSidekickClient(options?: UseSidekickClientOptions): SidekickC
     });
 
     if (!response.ok) {
-      throw new Error(`Tool result request failed with status ${response.status}.`);
+      throw new SidekickClientError(
+        'tool_result_http_error',
+        `Tool result request failed with status ${response.status}.`,
+        { status: response.status },
+      );
     }
 
     const contentType = response.headers.get('content-type') ?? '';
@@ -490,7 +539,11 @@ export function useSidekickClient(options?: UseSidekickClientOptions): SidekickC
       });
 
       if (!response.ok || response.body === null) {
-        throw new Error(`Stream request failed with status ${response.status}.`);
+        throw new SidekickClientError(
+          'stream_http_error',
+          `Stream request failed with status ${response.status}.`,
+          { status: response.status },
+        );
       }
 
       await consumeSSEStream(response.body, turnId, turnSessionId, controller.signal);
@@ -597,7 +650,11 @@ export function useSidekickClient(options?: UseSidekickClientOptions): SidekickC
       });
 
       if (!response.ok) {
-        throw new Error(`Action request failed with status ${response.status}.`);
+        throw new SidekickClientError(
+          'action_http_error',
+          `Action request failed with status ${response.status}.`,
+          { status: response.status },
+        );
       }
 
       const rawJson: unknown = await response.json();

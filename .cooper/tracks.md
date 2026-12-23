@@ -64,3 +64,8 @@ All active, planned, and completed Cooper RFCs and implementation tracks are reg
   - Worktree: Teardown complete
   - Link: [.cooper/active/continuation-turn-ending/index.md](./active/continuation-turn-ending/index.md)
   - Scope: Prevent trailing `turn_end` (`action_pending`) on earlier streams from overwriting continuation endings, and mark cut-short continuations as `error` in `useSidekickClient` (Issue #22).
+
+- [ ] **Track: Client Error Codes** (`client-error-codes`)
+  - Worktree: `.worktrees/client-error-codes`
+  - Link: [.cooper/active/client-error-codes/index.md](./active/client-error-codes/index.md)
+  - Scope: Export `SidekickClientError`, `SidekickClientErrorCode`, and `isSidekickClientError` for all client-raised errors in `useSidekickClient` (including `'continuation_interrupted'`), keeping existing messages, and document in Vue API docs (Issue #24).
