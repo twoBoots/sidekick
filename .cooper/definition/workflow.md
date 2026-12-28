@@ -10,7 +10,7 @@
 6. **High Code Coverage:** Aim for >80% code coverage for all modules.
 7. **User Experience First:** Every decision should prioritize user experience and explicit requirements.
 8. **Non-Interactive & CI-Aware:** Prefer non-interactive commands. Use `CI=true` for watch-mode tools (tests, linters) to ensure single execution.
-9. **Upstream Architecture vs. Track Execution:** Major collaborative initiatives, epics, or cross-cutting architectural changes should first be planned and peer-reviewed upstream using `cooper-rfc`. Once approved and merged to `main`, decomposed child tracks registered in `.cooper/tracks.md` enter this Track Workflow for TDD implementation.
+9. **Upstream Architecture vs. Track Execution:** Major collaborative initiatives, epics, or cross-cutting architectural changes should first be planned and peer-reviewed upstream using `cooper-rfc`. Once approved and merged to `main`, decomposed child tracks (registered in `.cooper/tracks.md` in `full` mode) enter this Track Workflow for TDD implementation.
 10. **Interactive Question Tools:** Whenever gathering requirements, clarifying choices, or requesting user decisions/verifications, agents MUST invoke runtime interactive question tools (e.g. `ask_question`). Plain text markdown option lists in chat are strictly a fallback when no interactive tool is available.
 11. **Native File Tools Mandate:** Always use dedicated file tools (`view_file`, `write_to_file`, `replace_file_content`) for inspecting, creating, or editing workspace files. Shell heredocs, pipes, stream editors (`sed`, `awk`), and output redirections (`cat << 'EOF'`, `echo >`, `cat >`) are strictly prohibited for file creation/edits when native file tools are present.
 12. **Living Files Stand Alone:** Files in `.cooper/definition/` and `.cooper/specs/` (at the repo root and in every barrel) MUST stand alone. `.cooper/active/` and `.cooper/archive/` are exempt.
@@ -18,6 +18,15 @@
     - **Non-Requirement Exceptions (Outside Requirement Text and Scenario Steps Only):**
       1. **Rationale Links:** Link frozen archived tracks, approved or archived RFCs, or frozen macro contracts by file path and exact heading name (e.g. `.cooper/archive/<track_id>/design.md#<Heading Name>`).
       2. **Open Known Gaps:** Cite the tracking ticket while the gap is open; remove the entry once the ticket ships.
+13. **Repository Mode (`.cooper/config.json`):** Repositories operate in either `baseline` mode (default) or `full` mode (audit opt-in), declared in `.cooper/config.json` (`{"mode": "baseline"}` or `{"mode": "full"}`):
+    - **`baseline` (default):** Only baseline definitions and living specs live on `main` (no `.cooper/archive/` or `.cooper/tracks.md`). Track files are committed on the track branch for remote backup and handoff, then deleted before opening the pull request alongside applying `spec-deltas/` to `.cooper/specs/` so track files never appear in PR diffs or `main`'s tree.
+    - **`full` (audit opt-in):** Retains `.cooper/archive/` and `.cooper/tracks.md` on `main` for regulated or no-PR workflows requiring a permanent in-repo audit trail.
+14. **Reuse Before Building:** Before writing a new helper, composable, hook, component, or utility, check in this order and take the first that does the job:
+    1. **The codebase:** an existing module in the barrel or a shared workspace package that already does it, or does it with a small extension.
+    2. **The barrel's preferred libraries:** the libraries its `tech-stack.md` names for this concern (skip when `Preferred Libraries` is empty).
+    3. **A declared dependency:** a package already in the project's manifest (`package.json`, `go.mod`, `Cargo.toml`, `pyproject.toml`, or language equivalent) that implements it. A transitive dependency does not count until it is declared, and declaring it is a tech-stack change.
+
+    Only when none fits does the track write its own, and `design.md` explains why each option did not fit. Adding a new dependency is a tech-stack change.
 
 ---
 
@@ -45,7 +54,7 @@
 │       ├── metadata.json          # Track metadata & status
 │       └── spec-deltas/           # Requirement diffs (+ added, - removed)
 │           └── auth-session/spec.md
-└── archive/                       # HISTORICAL COMPLETED TRACKS
+└── archive/                       # HISTORICAL COMPLETED TRACKS (full mode only)
     └── track_initial_setup_20260801/
 ```
 
@@ -140,15 +149,17 @@ Triggered immediately after completing a task that concludes a Phase in `plan.md
 
 ### Track Finalization (PR & Teardown)
 
-Once all phases are complete:
-1. **Push Branch:** Ensure local branch is fully pushed (`git push -u origin <track_id>`).
-2. **Version Bump:** Prompt user for version increment (`major`, `minor`, `patch`, or `none`) via interactive question tool (e.g. `ask_question`). Update `package.json` / `manifest.json` if selected.
-3. **Open Pull Request (`gh pr create`)**:
-   - Create temporary `prbody.md` detailing Track ID, work summary, requirement mappings, Spec Delta references, and verification steps.
+Once all phases are complete and local review (`cooper-review`) has passed:
+1. **Version Bump:** Prompt user for version increment (`major`, `minor`, `patch`, or `none`) via interactive question tool (e.g. `ask_question`). Update `package.json` / `manifest.json` if selected.
+2. **Pre-PR Finalization Commit & Spec Delta Integration**:
+   - Before deleting the track folder, draft a temporary `prbody.md` (outside the repository, or remove before committing) detailing Track ID, work summary, requirement mappings, Spec Delta summary, and verification steps. **In `baseline` mode**, distil `proposal.md` and `design.md` into `prbody.md` so the PR description serves as the durable record of the rationale.
+   - Sync with `origin/main` and apply `.cooper/active/<track_id>/spec-deltas/` into `.cooper/specs/` (stripping ticket/issue/PR/track numbers, decision or open-question markers, and bare section numbers, replacing section numbers with exact heading names).
+   - **In `baseline` mode:** Delete `.cooper/active/<track_id>/` in this pre-PR finalization commit so track files never appear in the PR diff or enter `main`'s tree. Prefer squash-merge or merge-commit (merge-commit preserves Git Notes if pushed); avoid rebase-merge.
+   - **In `full` mode:** Move `.cooper/active/<track_id>/` to `.cooper/archive/<track_id>/` (and update `.cooper/tracks.md` links to `.cooper/archive/<track_id>/`) in this pre-PR finalization commit.
+3. **Push Branch:** Push the finalized branch (`git push -u origin <track_id>`).
+4. **Open Pull Request (`gh pr create`)**:
    - Run `gh pr create --title "feat(cooper): <track_description>" --body-file prbody.md`.
    - Remove `prbody.md`.
-4. **Merge & Spec Delta Integration**:
-   - Upon PR approval and merge to `main`, merge Spec Deltas (`.cooper/active/<track_id>/spec-deltas/`) into `.cooper/specs/`, stripping ticket/issue/PR/track numbers, decision or open-question markers, and bare section numbers (replacing section numbers with exact heading names).
-   - Move active track to `.cooper/archive/`.
+   - Commit any PR review fixes directly to the branch (and update `.cooper/specs/` if requirements change) without recreating `.cooper/active/<track_id>/`.
 5. **Teardown Worktree (`git agent-stop <track_id>`)**:
-   - Execute `git agent-stop <track_id>` to delete the `.worktrees/<track_id>` directory and local branch.
+   - After PR merge, execute `git agent-stop <track_id>` to delete the `.worktrees/<track_id>` directory and local branch.
