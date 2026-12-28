@@ -69,11 +69,15 @@ Classify repository state:
 1. Select appropriate styleguides based on the confirmed tech stack (e.g. `typescript.md`, `python.md`, `go.md`, `rust.md`).
 2. Copy or write matching guides into `.cooper/code_styleguides/`.
 
-### 2.6 Workflow Configuration (`.cooper/definition/workflow.md`)
-1. Scaffolds `.cooper/definition/workflow.md` establishing:
+### 2.6 Workflow Configuration (`.cooper/definition/workflow.md`) & Repository Mode (`.cooper/config.json`)
+1. Prompt the user via interactive question tool (`ask_question`) to choose the repository mode and persist it in `.cooper/config.json` (`{"mode": "baseline"}` or `{"mode": "full"}`):
+   - **`baseline` (Recommended: clean `main` & PR diffs):** Only baseline definitions and living specs live on `main` (no `.cooper/archive/` or `.cooper/tracks.md`). Track files are committed on the track branch and deleted before opening the pull request alongside applying `spec-deltas/` to `.cooper/specs/`.
+   - **`full` (Audit opt-in):** Retains `.cooper/archive/` and `.cooper/tracks.md` on `main` for regulated or no-PR workflows requiring a permanent in-repo track trail.
+2. When switching an existing brownfield repository from `full` to `baseline`, update `.cooper/config.json` to `{"mode": "baseline"}` and remove `.cooper/tracks.md` and `.cooper/archive/` links from `.cooper/index.md`.
+3. Scaffolds `.cooper/definition/workflow.md` establishing:
    - TDD Red/Green/Refactor requirement.
    - Coverage threshold (>80%).
-   - Git Notes task summary protocol (`git notes add -m`).
+   - Mode-aware track finalisation (pre-PR spec-delta application and track cleanup in both modes).
    - Phase sync (`git fetch origin main`) and checkpoint push (`git push origin <track_id>`).
    - Troop worktree isolation (`git agent-start <track_id>`, `git agent-stop <track_id>`).
 
@@ -98,7 +102,9 @@ Classify repository state:
 
 ## 3. The Handshake (`.cooper/index.md`)
 
-Generate `.cooper/index.md` as the **Single Source of Truth** for agents:
+Generate `.cooper/index.md` as the **Single Source of Truth** for agents.
+
+In `baseline` mode (default), omit the `Tracks` section and do not create `.cooper/tracks.md` or `.cooper/archive/`:
 
 ```markdown
 # Project Context (.cooper)
@@ -113,16 +119,11 @@ Generate `.cooper/index.md` as the **Single Source of Truth** for agents:
 ## Living Specifications
 - [Capability Specs](./specs/)
 
-## Tracks
-- [Tracks Registry](./tracks.md)
-- [Active Tracks](./active/)
-- [Archive](./archive/)
-
 ## Capabilities
 - [Agent Skills](../.agents/skills/)
 ```
 
-Initialize `.cooper/tracks.md` (Tracks Registry) if not present.
+In `full` mode, include the `Tracks` section linking `.cooper/tracks.md`, `.cooper/active/`, and `.cooper/archive/`, and initialize `.cooper/tracks.md` (Tracks Registry) if not present.
 
 ---
 

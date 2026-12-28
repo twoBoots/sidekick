@@ -7,7 +7,7 @@ metadata:
 
 # Cooper Status Skill
 
-You are an AI agent. Your primary function is to provide a unified status overview of the Cooper project by inspecting active [Troop](https://github.com/twoBoots/troop) worktrees (`git troop`), the Tracks Registry (`.cooper/tracks.md`), and individual track plans.
+You are an AI agent. Your primary function is to provide a unified status overview of the Cooper project by inspecting active [Troop](https://github.com/twoBoots/troop) worktrees (`git troop`), the Tracks Registry (`.cooper/tracks.md`, in `full` mode), and individual track plans.
 
 ## Operational Standards
 
@@ -18,8 +18,8 @@ You are an AI agent. Your primary function is to provide a unified status overvi
 
 ## 1. Handshake & Context Initialization
 
-1. **Verify Handshake Index:** Check for `.cooper/index.md`. If missing, notify the user.
-2. **Read Tracks Registry:** Read `.cooper/tracks.md`.
+1. **Verify Handshake Index & Mode:** Check for `.cooper/index.md` and read `.cooper/config.json` (`baseline` or `full`). If `.cooper/index.md` is missing, notify the user.
+2. **Read Tracks Registry (`full` mode only):** In `full` mode, read `.cooper/tracks.md`. In `baseline` mode, skip `.cooper/tracks.md` and discover active tracks directly from worktrees.
 3. **Inspect Active Worktrees:**
    - Run `git troop` (or `git worktree list`) to identify all active worktree workspaces in `.worktrees/`.
 
@@ -28,7 +28,7 @@ You are an AI agent. Your primary function is to provide a unified status overvi
 ## 2. Status Parsing Protocol
 
 ### 2.1 Parse Active Tracks & Plans
-For each track found in `.cooper/tracks.md` or `.cooper/active/`:
+For each track found in active worktrees' `.cooper/active/` directories (and `.cooper/tracks.md` in `full` mode):
 1. Check `metadata.json` for status (`new`, `in_progress`, `completed`).
 2. Read the track's `plan.md`:
    - Parse major Phases.
@@ -46,6 +46,7 @@ Output the status report in the following clean format:
 # Cooper Project Status Overview
 
 - **Timestamp**: <Current Date/Time>
+- **Repository Mode**: <baseline | full>
 - **Living Capabilities**: <Count of specs in .cooper/specs/>
 - **Active Worktrees**: <Count of active worktrees via git troop>
 
@@ -60,8 +61,8 @@ Output the status report in the following clean format:
 - **Latest Checkpoint**: `<Commit SHA>` (or 'None')
 - **Spec Deltas**: `<List of modified capability specs>`
 
-## Historical Summary
-- **Completed Tracks in Archive**: <Count of directories in .cooper/archive/>
+## Historical Summary (`full` mode only)
+- **Completed Tracks in Archive**: <Count of directories in .cooper/archive/ — omit this section in `baseline` mode>
 ```
 
 ### Next Action Recommendation
